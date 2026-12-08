@@ -1,7 +1,9 @@
-﻿import { useState } from "react";
+﻿import { useState, type FormEvent } from "react";
 import { useNavigate, Link } from "react-router";
 import "./Registro.css";
 import Swal from "sweetalert2";
+import { mensajeDeError, mensajeDeRespuesta } from "../utils/mensajeError";
+import { validarLegajo, validarPassword } from "../utils/validaciones";
 
 function Login() {
   // Estado para los campos del formulario y el error
@@ -19,11 +21,25 @@ function Login() {
   const navigate = useNavigate();
 
   // Maneja el envío del formulario
-  const handleSubmit = async (e: any) => {
+  const mostrarAlerta = (mensaje: string, tipo: "warning" | "danger") => {
+    setAlertMessage(mensaje);
+    setAlertType(tipo);
+    setShowAlert(true);
+  };
+
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    //setShowAlert(false);
+    setShowAlert(false);
+
+    const errorValidacion = validarLegajo(legajo) ?? validarPassword(password);
+    if (errorValidacion) {
+      mostrarAlerta(errorValidacion, "warning");
+      return;
+    }
+
+    let response: Response;
     try {
-      const response = await fetch(
+      response = await fetch(
         `${import.meta.env.VITE_API_URL}/usuario-empresa/registracion`,
         {
           method: "POST",
@@ -42,32 +58,29 @@ function Login() {
           }),
         }
       );
-
-      const data = await response.json();
-      console.log("Respuesta del backend:", data);
-
-      if (response.ok) {
-        //const data = await response.json();
-        console.log(data);
-        Swal.fire({
-          icon: "success",
-          title: "Éxito",
-          text: "¡Usuario creado con éxito!",
-        }).then(() => {
-          navigate("/");
-        });
-        navigate("/");
-      } else {
-        setAlertMessage(data.userFriendlyMessage);
-        setAlertType("warning");
-        setShowAlert(true);
-      }
     } catch (error) {
-      console.error("Error en creación de requerimiento:", error);
-      setAlertMessage("Datos invalidos");
-      setAlertType("danger");
-      setShowAlert(true);
+      console.error("Error de conexión al registrar usuario:", error);
+      mostrarAlerta(mensajeDeError(error), "danger");
+      return;
     }
+
+    if (response.ok) {
+      Swal.fire({
+        icon: "success",
+        title: "Éxito",
+        text: "¡Usuario creado con éxito!",
+      }).then(() => {
+        navigate("/");
+      });
+      navigate("/");
+      return;
+    }
+
+    const data: unknown = await response.json().catch(() => null);
+    mostrarAlerta(
+      mensajeDeRespuesta(response.status, data),
+      response.status >= 500 ? "danger" : "warning"
+    );
   };
 
   return (
@@ -147,6 +160,7 @@ function Login() {
               className="form-select"
               value={departamento}
               onChange={(e) => setDepartamento(e.target.value)}
+              required
             >
               <option value="">Seleccione un departamento</option>
               <option value="Departamento 2">Ventas</option>
@@ -165,6 +179,7 @@ function Login() {
               className="form-select"
               value={cargo}
               onChange={(e) => setCargo(e.target.value)}
+              required
             >
               <option value="">Seleccione un cargo</option>
               <option value="Cargo 1">Gerente</option>

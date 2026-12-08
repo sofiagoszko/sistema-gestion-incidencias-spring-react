@@ -57,13 +57,13 @@ public class ResponseFactory {
         HttpBodyResponse data = new HttpBodyResponse
                                 .Builder()
                                 .status("Error")
-                                .statusCode(401)
+                                .statusCode(409)
                                 .message("nombre de usuario, legajo o mail repetidos")
-                                .userFriendlyMessage("Ya existe un usuario con esas credenciales")
+                                .userFriendlyMessage("Ya existe un usuario registrado con ese nombre de usuario, email o legajo")
                                 .build();
 
         return ResponseEntity
-        .status(HttpStatus.UNAUTHORIZED)
+        .status(HttpStatus.CONFLICT)
         .body(data);
     }
 

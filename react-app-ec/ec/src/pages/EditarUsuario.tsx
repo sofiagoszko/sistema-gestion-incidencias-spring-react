@@ -3,6 +3,8 @@ import { useNavigate, Link, useParams } from "react-router";
 import axios from "axios";
 import Swal from "sweetalert2";
 import "./Registro.css";
+import { mensajeDeError } from "../utils/mensajeError";
+import { validarPassword } from "../utils/validaciones";
 
 function Login() {
   const navigate = useNavigate();
@@ -61,13 +63,23 @@ function Login() {
     }));
   };
 
-  const onSubmit = async (e) => {
+  const onSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+
+    const errorPassword = password ? validarPassword(password) : null;
+    if (errorPassword) {
+      Swal.fire({
+        icon: "warning",
+        title: "Contraseña insegura",
+        text: errorPassword,
+      });
+      return;
+    }
 
     try {
       const token = localStorage.getItem("authToken"); // Obtiene el token
       await axios.put(
-        `http://localhost:8080/api/usuario-empresa/usuarios/${id}`,
+        `${import.meta.env.VITE_API_URL}/usuario-empresa/usuarios/${id}`,
         empleado,
         {
           headers: {

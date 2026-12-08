@@ -4,6 +4,8 @@ import java.io.IOException;
 import java.util.List;
 
 import com.api.sgri.dto.UsuarioUpdateRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -36,6 +38,8 @@ import com.api.sgri.service.UsuarioEmpresaService;
 @RequestMapping("api/usuario-empresa")
 @CrossOrigin(origins = "*")
 public class UsuarioEmpresaController {
+
+    private static final Logger log = LoggerFactory.getLogger(UsuarioEmpresaController.class);
 
     @Autowired
     private AuthService authService;
@@ -153,20 +157,20 @@ public class UsuarioEmpresaController {
                     .status("Success")
                     .statusCode(200)
                     .userFriendlyMessage("Se ha registrado el usuario")
-                    .data(usuarioEmpresa)
+                    .data(usuarioEmpresaMapper.toDTO(usuarioEmpresa))
                     .build();
 
             return ResponseEntity
                     .status(data.getStatusCode())
                     .body(data);
 
-        }catch(DuplicateUserException e){
+        } catch (BadRequestException e) {
+            return responseFactory.badRequest(e.getMessage());
+        } catch (DuplicateUserException e) {
             return responseFactory.duplicateUserError();
-        }catch (Exception e) {
-
-            return ResponseEntity
-                    .status(400)
-                    .body("Ha ocurrido un error");
+        } catch (Exception e) {
+            log.error("Error inesperado al registrar usuario", e);
+            return responseFactory.internalServerError();
         }
     }
 
@@ -183,11 +187,14 @@ public class UsuarioEmpresaController {
                     .build();
 
             return ResponseEntity.status(data.getStatusCode()).body(data);
-        }catch (NotFoundException e) {
+        } catch (BadRequestException e) {
+            return responseFactory.badRequest(e.getMessage());
+        } catch (NotFoundException e) {
             return responseFactory.errorNotFound("Recurso no encontrado");
         } catch (DuplicateUserException e) {
             return responseFactory.duplicateUserError();
         } catch (Exception e) {
+            log.error("Error inesperado al actualizar usuario", e);
             return responseFactory.internalServerError();
         }
     }

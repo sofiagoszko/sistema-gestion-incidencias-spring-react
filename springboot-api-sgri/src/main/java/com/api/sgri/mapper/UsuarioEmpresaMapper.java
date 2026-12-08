@@ -18,7 +18,6 @@ public class UsuarioEmpresaMapper {
         dto.setNombre(usuarioEmpresa.getNombre());
         dto.setApellido(usuarioEmpresa.getApellido());
         dto.setEmail(usuarioEmpresa.getEmail());
-        dto.setPassword(usuarioEmpresa.getPassword());
         dto.setUserName(usuarioEmpresa.getUserName());
         dto.setLegajo(usuarioEmpresa.getLegajo());
         dto.setCargo(usuarioEmpresa.getCargo());

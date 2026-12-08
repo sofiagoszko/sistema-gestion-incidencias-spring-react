@@ -1,5 +1,7 @@
 package com.api.sgri.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 import lombok.Data;
 
 @Data
@@ -9,6 +11,7 @@ public class UsuarioEmpresaDTO {
     private String nombre;
     private String apellido;
     private String email;
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private String password;
     private String userName;
     private int legajo;

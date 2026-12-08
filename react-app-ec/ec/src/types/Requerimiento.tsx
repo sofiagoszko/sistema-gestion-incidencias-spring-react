@@ -1,16 +1,17 @@
-import { Usuario } from "./Usuario";
+import { Archivo } from "./Archivo";
+import { UsuarioResumen } from "./UsuarioResumen";
 import { TipoRequerimiento } from "./TipoRequerimiento";
 import { Comentario } from "./Comentario";
 
 export interface Requerimiento {
   id: number;
-  archivosAdjuntos: string[];
+  archivosAdjuntos: Archivo[];
   codigo: string;
   estado: string;
   prioridad: string;
   tipoRequerimiento: TipoRequerimiento;
-  usuarioDestinatario: Usuario;
-  usuarioEmisor: Usuario;
+  usuarioDestinatario: UsuarioResumen | null;
+  usuarioEmisor: UsuarioResumen;
   fechaHora: string;
   asunto: string;
   categoriaTipo: string;

@@ -1,8 +1,9 @@
 import { useState, useEffect, type ChangeEvent, type FormEvent } from "react";
 import { useNavigate, Link, useParams, useLocation } from "react-router";
-import axios from "axios";
 import Swal from "sweetalert2";
-import { Usuario } from "../../types/Usuario";
+import { apiClient } from "../../utils/apiClient";
+import { mensajeDeError } from "../../utils/mensajeError";
+import { useUsuarios } from "../../hooks/useUsuarios";
 
 //import "./Registro.css";
 
@@ -21,9 +22,7 @@ interface RequerimientoForm {
   descripcion: string;
   categoriaTipo: string;
   tipoRequerimiento: string;
-  tipoRequerimientoId?: number | "";
   usuarioEmisor: string;
-  usuarioEmisorId?: number | "";
   usuarioDestinatario: number | string;
 }
 
@@ -34,7 +33,7 @@ function EditarRequerimiento() {
   const from = location.state?.from;
   const origen = ORIGENES_PERMITIDOS.includes(from) ? from : "/home";
 
-  const[usuarios, setUsuarios] = useState<Usuario[]>([]);
+  const { usuarios, error: errorUsuarios } = useUsuarios();
   const [requerimiento, setRequerimiento] = useState<RequerimientoForm>({
     estado: "",
     prioridad: "",
@@ -53,19 +52,16 @@ function EditarRequerimiento() {
     cargarRequerimiento();
   }, []);
 
+  useEffect(() => {
+    if (errorUsuarios) {
+      Swal.fire({ icon: "error", title: "Error", text: errorUsuarios });
+    }
+  }, [errorUsuarios]);
+
   const cargarRequerimiento = async () => {
     try {
-      const token = localStorage.getItem("authToken");
-      const resultado = await axios.get(
-        `${import.meta.env.VITE_API_URL}/requerimiento/requerimientos/${id}`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
-  
-      console.log(resultado.data.data);
+      const resultado = await apiClient.get(`/requerimiento/requerimientos/${id}`);
+
       const data = resultado.data.data;
   
       setRequerimiento({
@@ -76,23 +72,11 @@ function EditarRequerimiento() {
         descripcion: data.descripcion || "",
         categoriaTipo: data.categoriaTipo || "",
         tipoRequerimiento: data.tipoRequerimiento?.codigo || "",
-        tipoRequerimientoId: data.tipoRequerimiento?.id || "",
         usuarioEmisor: `${data.usuarioEmisor?.nombre || ""} ${data.usuarioEmisor?.apellido || ""}`,
-        usuarioEmisorId: data.usuarioEmisor?.id || "",
         usuarioDestinatario: data.usuarioDestinatario?.id || "",
       });
-  
-      const resUsuarios = await axios.get(
-        `${import.meta.env.VITE_API_URL}/usuario-empresa/usuarios`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
-      setUsuarios(resUsuarios.data.data);
     } catch (error) {
-      console.error("Error al cargar el usuario:", error);
+      Swal.fire({ icon: "error", title: "Error", text: mensajeDeError(error) });
     }
   };
 
@@ -108,25 +92,11 @@ function EditarRequerimiento() {
     e.preventDefault();
 
     try {
-      const token = localStorage.getItem("authToken");
-      const updatedEstado = usuarioDestinatario && estado === "Abierto" ? "Asignado" : estado;
       const dataToSend = {
-        ...requerimiento,
-        estado: updatedEstado,
-        tipoRequerimiento:requerimiento.tipoRequerimientoId,
-        usuarioEmisor: requerimiento.usuarioEmisorId,
-        usuarioDestinatario: requerimiento.usuarioDestinatario,
+        estado,
+        usuarioDestinatario: usuarioDestinatario === "" ? null : Number(usuarioDestinatario),
       };
-      console.log(dataToSend);
-      await axios.put(
-        `${import.meta.env.VITE_API_URL}/requerimiento/requerimientos/${id}`,
-        dataToSend,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
+      await apiClient.put(`/requerimiento/requerimientos/${id}`, dataToSend);
 
       Swal.fire({
         icon: "success",
@@ -136,11 +106,10 @@ function EditarRequerimiento() {
         navigate(origen);
       });
     } catch (error) {
-      console.error("Error al editar requerimiento:", error);
       Swal.fire({
         icon: "error",
         title: "Error",
-        text: "Hubo un error al editar el requerimiento",
+        text: mensajeDeError(error),
       });
     }
   };

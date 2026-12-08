@@ -1,6 +1,6 @@
 import { useState, useEffect, type ChangeEvent, type FormEvent } from "react";
 import { useNavigate, Link, useParams } from "react-router";
-import axios from "axios";
+import { apiClient } from "../utils/apiClient";
 import Swal from "sweetalert2";
 import "./Registro.css";
 import { mensajeDeError } from "../utils/mensajeError";
@@ -38,20 +38,14 @@ function Login() {
 
   const cargarEmpleado = async () => {
     try {
-      const token = localStorage.getItem("authToken");
-      const resultado = await axios.get(
-        `${import.meta.env.VITE_API_URL}/usuario-empresa/usuarios/${id}`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
-      console.log(resultado.data.data);
-      const { password, ...restoEmpleado } = resultado.data.data;
-      setEmpleado(restoEmpleado);
+      const resultado = await apiClient.get(`/usuario-empresa/usuarios/${id}`);
+      setEmpleado({ ...resultado.data.data, password: "" });
     } catch (error) {
-      console.error("Error al cargar el ususario:", error);
+      Swal.fire({
+        icon: "error",
+        title: "Error",
+        text: mensajeDeError(error),
+      });
     }
   };
 
@@ -77,16 +71,12 @@ function Login() {
     }
 
     try {
-      const token = localStorage.getItem("authToken"); // Obtiene el token
-      await axios.put(
-        `${import.meta.env.VITE_API_URL}/usuario-empresa/usuarios/${id}`,
-        empleado,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
+      await apiClient.put(`/usuario-empresa/usuarios/${id}`, {
+        email,
+        cargo,
+        departamento,
+        password,
+      });
 
       Swal.fire({
         icon: "success",
@@ -96,7 +86,6 @@ function Login() {
         navigate("/home");
       });
     } catch (error) {
-      console.error("Error al editar usuario:", error);
       Swal.fire({
         icon: "error",
         title: "Error",

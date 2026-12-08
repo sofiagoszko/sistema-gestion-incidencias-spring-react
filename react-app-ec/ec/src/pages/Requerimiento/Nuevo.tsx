@@ -1,75 +1,42 @@
-import { useState, useEffect, FormEvent } from "react";
+import { useState, FormEvent } from "react";
 import { useNavigate, Link } from "react-router";
 import Layout from "../../components/Layout";
 import "./Nuevo.css"; // Importa los estilos CSS
-import axios from "axios";
 import { toast } from "react-toastify";
-import { TipoRequerimiento } from "../../types/TipoRequerimiento";
 import { Categoria } from "../../types/Categoria";
-import { Usuario } from "../../types/Usuario";
+import { apiClient } from "../../utils/apiClient";
+import { mensajeDeError } from "../../utils/mensajeError";
+import { useTiposRequerimiento } from "../../hooks/useTiposRequerimiento";
+import { useUsuarios } from "../../hooks/useUsuarios";
 
 const Nuevo = () => {
-  const authToken = localStorage.getItem("authToken") || "";
-  const userId = localStorage.getItem("userId") || "";
   const navigate = useNavigate();
-  const [tipos, setTipos] = useState<TipoRequerimiento[]>([]);
+  const { tipos, error: errorTipos } = useTiposRequerimiento();
+  const { usuarios, error: errorUsuarios } = useUsuarios();
+  const errorCarga = errorTipos ?? errorUsuarios;
   const [tipo, setTipo] = useState<number>();
   const [categoriasSeleccionables, setCategoriasSeleccionables] = useState<Categoria[]>();
-  const [usuarios, setUsuarios] = useState<Usuario[]>();
-  const [destinatario, setDestinatario] = useState(0);
+  const [destinatario, setDestinatario] = useState<number | null>(null);
   const [prioridad, setPrioridad] = useState("");
   const [asunto, setAsunto] = useState("");
   const [descripcion, setDescripcion] = useState("");
   const [categoria, setCategoria] = useState<string>();
   const [adjuntos, setAdjuntos] = useState<File[]>();
 
-  useEffect(() => {
-    if (authToken) {
-      axios
-        .get(`${import.meta.env.VITE_API_URL}/tipo-requerimiento/tipos`, {
-          headers: {
-            Authorization: `Bearer ${authToken}`,
-          },
-        })
-        .then((res) => {
-          setTipos(res.data);
-        });
-    }
-    axios
-      .get(`${import.meta.env.VITE_API_URL}/usuario-empresa/usuarios`, {
-        headers: {
-          Authorization: `Bearer ${authToken}`,
-        },
-      })
-      .then((res) => {
-        setUsuarios(res.data.data);
-      });
-  }, []);
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
-    const tipoSeleccionado = tipos.find((tipoSel) => tipoSel.id == tipo);
-    console.log(tipoSeleccionado);
-    const codigoGenerado = `${
-      tipoSeleccionado?.codigo
-    }_${new Date().getFullYear()}_${Math.floor(
-      1000000000 + Math.random() * 9000000000
-    )}`;
     const formData = new FormData();
     formData.append(
       "datos",
       new Blob(
         [
           JSON.stringify({
-            estado: destinatario ? "Asignado" : "Abierto",
-            prioridad,
-            fechaHora: new Date().toISOString().split(".")[0],
             asunto,
             descripcion,
-            codigo: codigoGenerado,
+            prioridad,
             categoriaTipo: categoria,
             tipoRequerimiento: tipo,
-            usuarioEmisor: userId,
             usuarioDestinatario: destinatario,
           }),
         ],
@@ -81,21 +48,23 @@ const Nuevo = () => {
         formData.append(`archivos`, file);
       });
 
-    fetch(`${import.meta.env.VITE_API_URL}/requerimiento/nuevo`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${authToken}`,
-      },
-      body: formData,
-    }).then(() => {
-      toast("Requerimiento creado con exito");
-      setTimeout(() => navigate("/home"), 3000);
-    });
+    apiClient
+      .post("/requerimiento/nuevo", formData)
+      .then(() => {
+        toast("Requerimiento creado con exito");
+        setTimeout(() => navigate("/home"), 3000);
+      })
+      .catch((error) => toast.error(mensajeDeError(error)));
   };
   return (
     <Layout>
       <section className="content-placeholder bg-white rounded-4 align-self-center flex-grow-1 mb-5">
         <h1 className="text-center mt-3">Alta nuevo requerimiento</h1>
+        {errorCarga && (
+          <div className="alert alert-danger mx-4" role="alert">
+            {errorCarga}
+          </div>
+        )}
         <form
           onSubmit={handleSubmit}
           className="row container mt-4 row-gap-4 mx-auto justify-content-center"
@@ -111,7 +80,7 @@ const Nuevo = () => {
                 name="tipo"
                 required
                 onChange={(e) => {
-                  let tipoSeleccionado = tipos.find(
+                  const tipoSeleccionado = tipos.find(
                     (tipo) => String(tipo.id) === e.target.value
                   );
                   if (tipoSeleccionado) {

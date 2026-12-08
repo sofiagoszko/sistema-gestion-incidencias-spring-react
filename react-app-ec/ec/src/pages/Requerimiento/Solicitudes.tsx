@@ -1,12 +1,13 @@
 import { useState, useEffect } from "react";
 import Layout from "../../components/Layout.js";
 import "./MisAsignaciones.css";
-import axios from "axios";
 import { Requerimiento } from "../../types/Requerimiento.js";
-import { TipoRequerimiento } from "../../types/TipoRequerimiento";
 import { Categoria } from "../../types/Categoria";
-import { Usuario } from "../../types/Usuario";
 import ColoresEstado from "../../utils/ColoresEstado";
+import { apiClient, type RespuestaApi } from "../../utils/apiClient";
+import { mensajeDeError } from "../../utils/mensajeError";
+import { useTiposRequerimiento } from "../../hooks/useTiposRequerimiento";
+import { useUsuarios } from "../../hooks/useUsuarios";
 import ModalDetalleRequerimiento from "../../components/ModalDetalleRequerimiento.js";
 
 interface Filtros {
@@ -19,12 +20,11 @@ interface Filtros {
 }
 
 const ExplorarSolicitudes = () => {
-  const authToken = localStorage.getItem("authToken");
   const [reqSeleccionado, setReqSeleccionado] = useState<
     Requerimiento | undefined
   >(undefined);
-  const [tipos, setTipos] = useState<TipoRequerimiento[]>([]);
-  const [usuarios, setUsuarios] = useState<Usuario[]>([]);
+  const { tipos, error: errorTipos } = useTiposRequerimiento();
+  const { usuarios, error: errorUsuarios } = useUsuarios();
   const [fechaDesde, setFechaDesde] = useState("");
   const [fechaHasta, setFechaHasta] = useState("");
   const [categoriasSeleccionables, setCategoriasSeleccionables] = useState<Categoria[]>([]);
@@ -62,37 +62,14 @@ const ExplorarSolicitudes = () => {
   const [paginaActual, setPaginaActual] = useState(1);
   const [itemsPorPagina] = useState(5);
 
-  useEffect(() => {
-    if (authToken) {
-      axios
-        .get(`${import.meta.env.VITE_API_URL}/tipo-requerimiento/tipos`, {
-          headers: {
-            Authorization: `Bearer ${authToken}`,
-          },
-        })
-        .then((res) => {
-          setTipos(res.data);
-        });
-      axios
-        .get(`${import.meta.env.VITE_API_URL}/usuario-empresa/usuarios`, {
-          headers: {
-            Authorization: `Bearer ${authToken}`,
-          },
-        })
-        .then((res) => {
-          setUsuarios(res.data.data);
-        });
+  const [errorRequerimientos, setErrorRequerimientos] = useState<string | null>(null);
+  const errorCarga = errorRequerimientos ?? errorTipos ?? errorUsuarios;
 
-      axios
-        .get(`${import.meta.env.VITE_API_URL}/requerimiento/requerimientos`, {
-          headers: {
-            Authorization: `Bearer ${authToken}`,
-          },
-        })
-        .then((res) => {
-          if (res.status === 200) setRequerimientos(res.data.data);
-        });
-    }
+  useEffect(() => {
+    apiClient
+      .get<RespuestaApi<Requerimiento[]>>("/requerimiento/requerimientos")
+      .then((res) => setRequerimientos(res.data.data))
+      .catch((error) => setErrorRequerimientos(mensajeDeError(error)));
   }, []);
 
   const requerimientosFiltrados = requerimientos.filter((req) => {
@@ -113,7 +90,7 @@ const ExplorarSolicitudes = () => {
 
     const filtroUsuario =
       filtros.usuarioDestinatario === "" ||
-      String(req.usuarioDestinatario.id) === filtros.usuarioDestinatario;
+      String(req.usuarioDestinatario?.id) === filtros.usuarioDestinatario;
 
     const filtroDesde =
       !filtros.fechaDesde ||
@@ -158,6 +135,11 @@ const ExplorarSolicitudes = () => {
     <Layout>
       <section className="content-placeholder bg-white rounded-4 align-self-center flex-grow-1 mb-5 p-5">
         <h2>Explorar Solicitudes</h2>
+        {errorCarga && (
+          <div className="alert alert-danger" role="alert">
+            {errorCarga}
+          </div>
+        )}
 
         {/* Filtros */}
         <div className="d-flex flex-wrap gap-3 justify-content-between mb-4">
@@ -169,7 +151,7 @@ const ExplorarSolicitudes = () => {
                 className="form-select min-w-select filtros"
                 value={filtros.tipoRequerimiento}
                 onChange={(e) => {
-                  let tipoSeleccionado = tipos.find(
+                  const tipoSeleccionado = tipos.find(
                     (tipo) => String(tipo.id) === e.target.value
                   );
                   if (tipoSeleccionado) {
@@ -379,11 +361,14 @@ const ExplorarSolicitudes = () => {
           </ul>
         </div>
       </section>
-      <ModalDetalleRequerimiento
-        requerimiento={reqSeleccionado}
-        mostrarModal={mostrarModal}
-        closeModal={closeModal}
-      />
+      {reqSeleccionado && (
+        <ModalDetalleRequerimiento
+          key={reqSeleccionado.id}
+          requerimiento={reqSeleccionado}
+          mostrarModal={mostrarModal}
+          closeModal={closeModal}
+        />
+      )}
     </Layout>
   );
 };

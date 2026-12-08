@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { Comentario as ComentarioInterface } from "../types/Comentario";
 import { Download } from "lucide-react";
+import { toast } from "react-toastify";
+import { descargarArchivo } from "../utils/apiClient";
+import { mensajeDeError } from "../utils/mensajeError";
 
 interface ComentarioProps {
   comentario: ComentarioInterface;
@@ -32,19 +35,23 @@ const Comentario = ({ comentario }: ComentarioProps) => {
           <p className="fw-normal small">{comentario.descripcion}</p>
           {comentario.archivosComentario.length ? (
             <ul className="list-unstyled">
-              {comentario.archivosComentario.map((file) => (
-                <li>
-                  <a
-                    href={file}
-                    target="_blank"
-                    className="text-decoration-none"
+              {comentario.archivosComentario.map((archivo) => (
+                <li key={archivo.id}>
+                  <button
+                    type="button"
+                    className="btn btn-link text-decoration-none p-0"
+                    onClick={() =>
+                      descargarArchivo(archivo.url, archivo.nombre).catch((error) =>
+                        toast.error(mensajeDeError(error))
+                      )
+                    }
                   >
                     <Download
                       className="me-2"
                       style={{ width: "16px", height: "16px" }}
                     />
-                    {file.split("/").slice(-1)[0].split("_").slice(1).join("_")}
-                  </a>
+                    {archivo.nombre}
+                  </button>
                 </li>
               ))}
             </ul>

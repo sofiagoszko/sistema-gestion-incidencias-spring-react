@@ -1,5 +1,7 @@
 package com.api.sgri.mapper;
 
+import java.util.ArrayList;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -24,26 +26,29 @@ public class TipoRequerimientoMapper {
         dto.setCodigo(tipoRequerimiento.getCodigo());
         dto.setDescripcion(tipoRequerimiento.getDescripcion());
 
-        for(CategoriaTipo categoriaTipo: tipoRequerimiento.getCategorias()){
-            CategoriaTipoDTO categoria = categoriaTipoMapper.toDTO(categoriaTipo);
-            dto.nuevaCategoria(categoria);
+        if (tipoRequerimiento.getCategorias() != null) {
+            for (CategoriaTipo categoriaTipo : tipoRequerimiento.getCategorias()) {
+                dto.nuevaCategoria(categoriaTipoMapper.toDTO(categoriaTipo));
+            }
         }
         return dto;
     }
 
-
     public TipoRequerimiento fromDTO(TipoRequerimientoDTO dto){
         TipoRequerimiento tipoRequerimiento = new TipoRequerimiento();
 
-        tipoRequerimiento.setId(dto.getId());
         tipoRequerimiento.setCodigo(dto.getCodigo());
         tipoRequerimiento.setDescripcion(dto.getDescripcion());
+        tipoRequerimiento.setRequerimientos(new ArrayList<>());
+        tipoRequerimiento.setCategorias(new ArrayList<>());
 
-        for(CategoriaTipoDTO categoriaTipoDTO: dto.getCategorias()){
-            CategoriaTipo categoria = new CategoriaTipo();
-            categoria.setId(categoriaTipoDTO.getId());
-            categoria.setDescripcion(categoriaTipoDTO.getDescripcion());
-            tipoRequerimiento.nuevaCategoria(categoria);
+        if (dto.getCategorias() != null) {
+            for (CategoriaTipoDTO categoriaTipoDTO : dto.getCategorias()) {
+                CategoriaTipo categoria = new CategoriaTipo();
+                categoria.setDescripcion(categoriaTipoDTO.getDescripcion());
+                categoria.setTipoRequerimiento(tipoRequerimiento);
+                tipoRequerimiento.nuevaCategoria(categoria);
+            }
         }
         return tipoRequerimiento;
     }

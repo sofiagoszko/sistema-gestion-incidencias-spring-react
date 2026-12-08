@@ -1,100 +1,57 @@
 package com.api.sgri.service;
 
-import java.io.File;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.List;
-import java.util.UUID;
 
-import com.api.sgri.exception.NotFoundException;
-import com.api.sgri.model.ArchivoComentario;
-import com.api.sgri.repository.ArchivoComentarioRepository;
-import lombok.Data;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
-@Data
+import com.api.sgri.dto.ArchivoDescarga;
+import com.api.sgri.exception.BadRequestException;
+import com.api.sgri.exception.NotFoundException;
+import com.api.sgri.model.ArchivoComentario;
+import com.api.sgri.model.CarpetaArchivos;
+import com.api.sgri.model.Comentario;
+import com.api.sgri.repository.ArchivoComentarioRepository;
+import com.api.sgri.service.AlmacenamientoArchivosService.ArchivoGuardado;
+
 @Service
 public class ArchivoComentarioService {
 
-    // Leer la ruta desde el archivo de configuración
-    @Value("${ruta.comentarios}")
-    private String directorioArchivos;
+    @Autowired
+    private ArchivoComentarioRepository archivoComentarioRepository;
 
     @Autowired
-    ArchivoComentarioRepository archivoComentarioRepository;
+    private GestionArchivosService gestionArchivosService;
 
-    public String guardarArchivo(MultipartFile archivo) throws IOException {
-        String contentType = archivo.getContentType();
-        if (!("application/pdf".equals(contentType)
-                || "application/msword".equals(contentType)
-                || "application/vnd.openxmlformats-officedocument.wordprocessingml.document".equals(contentType)
-                || "application/vnd.ms-excel".equals(contentType)
-                || "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet".equals(contentType))) {
-            throw new IllegalArgumentException("Formato de archivo no permitido. Solo se permiten archivos Word, Excel o PDF.");
-        }
-
-        Path rutaDirectorio = Paths.get(directorioArchivos);
-        if (!Files.exists(rutaDirectorio)) {
-            Files.createDirectories(rutaDirectorio);
-        }
-
-        String nombreArchivo = UUID.randomUUID().toString() + "_" + archivo.getOriginalFilename();
-        String rutaArchivo = directorioArchivos + File.separator + nombreArchivo;
-
-        File destino = new File(rutaArchivo);
-        destino.getParentFile().mkdirs();
-        archivo.transferTo(destino);
-
-        return nombreArchivo;
-    }
-
-    public List<ArchivoComentario> getArchivosAdjuntosByComentarioId (Long comentarioID) throws NotFoundException {
-        List<ArchivoComentario> archivosComentario = archivoComentarioRepository.findByComentario_Id(comentarioID);
-        return archivosComentario;
-    }
-
-    public ArchivoComentario getArchivoComentarioById(Long id) throws NotFoundException {
-        ArchivoComentario archivoComentario = archivoComentarioRepository.findById(id).orElse(null);
-        if(archivoComentario == null){
-            throw new NotFoundException("Archivo no encontrado con id " + id);
-        }
+    public ArchivoComentario crear(MultipartFile archivo, Comentario comentario) throws IOException, BadRequestException {
+        ArchivoGuardado guardado = gestionArchivosService.guardar(archivo, CarpetaArchivos.COMENTARIOS, FormatoArchivo.ADJUNTOS);
+        ArchivoComentario archivoComentario = new ArchivoComentario();
+        archivoComentario.setNombre(guardado.nombre());
+        archivoComentario.setRuta(guardado.ruta());
+        archivoComentario.setComentario(comentario);
         return archivoComentario;
     }
 
-    public ArchivoComentario deleteArchivoComentarioById(Long id) throws NotFoundException {
-        ArchivoComentario archivoComentario = archivoComentarioRepository.findById(id).orElse(null);
-        if (archivoComentario == null) {
-            throw new NotFoundException("Archivo no encontrado con id " + id);
-        }
+    public List<ArchivoComentario> getArchivosAdjuntosByComentarioId(Long comentarioID) {
+        return archivoComentarioRepository.findByComentario_Id(comentarioID);
+    }
 
-        File archivoFisico = new File(directorioArchivos + "/" + archivoComentario.getRuta());
-        if (archivoFisico.exists()) {
-            archivoFisico.delete();
-        }
+    public ArchivoComentario obtenerDeComentario(Long archivoId, Long comentarioId) throws NotFoundException {
+        return archivoComentarioRepository.findByIdAndComentario_Id(archivoId, comentarioId)
+                .orElseThrow(() -> new NotFoundException("Archivo no encontrado"));
+    }
 
+    public ArchivoDescarga descargar(ArchivoComentario archivoComentario) throws NotFoundException {
+        return gestionArchivosService.leer(CarpetaArchivos.COMENTARIOS, archivoComentario.getRuta(), archivoComentario.getNombre());
+    }
+
+    public ArchivoComentario eliminar(ArchivoComentario archivoComentario) {
+        archivoComentario.getComentario().getArchivosComentario()
+                .removeIf(existente -> existente.getId().equals(archivoComentario.getId()));
         archivoComentarioRepository.delete(archivoComentario);
+        gestionArchivosService.eliminar(CarpetaArchivos.COMENTARIOS, archivoComentario.getRuta());
         return archivoComentario;
     }
-
-    public ArchivoComentario findByRutaArchivo(String rutaArchivo) throws NotFoundException {
-        ArchivoComentario archivo = archivoComentarioRepository.findByRuta(rutaArchivo);
-        if(archivo == null){
-            throw new NotFoundException("Archivo no encontrado con la ruta " + rutaArchivo);
-        }
-        return archivo;
-    }
-
-    public ArchivoComentario findByNombre(String nombre) throws NotFoundException {
-        ArchivoComentario archivo = archivoComentarioRepository.findByNombre(nombre);
-        if(archivo == null){
-            throw new NotFoundException("Archivo no encontrado con la ruta " + nombre);
-        }
-        return archivo;
-    }
-    
 }

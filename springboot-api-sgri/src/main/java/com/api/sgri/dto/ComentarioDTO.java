@@ -12,16 +12,16 @@ public class ComentarioDTO {
     private String asunto;
     private String descripcion;
     private String fecha_hora;
-    private UsuarioEmpresaDTO usuarioEmisorComentario;
+    private UsuarioResumenDTO usuarioEmisorComentario;
     private Long requerimiento;
-    private List<String> archivosComentario;
+    private List<ArchivoDTO> archivosComentario;
 
     public ComentarioDTO(){
         
     }
 
     public ComentarioDTO(String asunto, String descripcion, String fecha_hora,
-                         UsuarioEmpresaDTO usuarioEmisorComentario, Long requerimiento) {
+                         UsuarioResumenDTO usuarioEmisorComentario, Long requerimiento) {
         this.asunto = asunto;
         this.descripcion = descripcion;
         this.fecha_hora = fecha_hora;

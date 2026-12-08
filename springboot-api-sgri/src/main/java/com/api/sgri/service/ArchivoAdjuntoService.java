@@ -1,107 +1,57 @@
 package com.api.sgri.service;
 
-import java.io.File;
 import java.io.IOException;
 import java.util.List;
-import java.util.UUID;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-
-import com.api.sgri.exception.NotFoundException;
-import com.api.sgri.model.ArchivoAdjunto;
-import com.api.sgri.repository.ArchivoAdjuntoRepository;
-import lombok.Data;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
-@Data
+import com.api.sgri.dto.ArchivoDescarga;
+import com.api.sgri.exception.BadRequestException;
+import com.api.sgri.exception.NotFoundException;
+import com.api.sgri.model.ArchivoAdjunto;
+import com.api.sgri.model.CarpetaArchivos;
+import com.api.sgri.model.Requerimiento;
+import com.api.sgri.repository.ArchivoAdjuntoRepository;
+import com.api.sgri.service.AlmacenamientoArchivosService.ArchivoGuardado;
+
 @Service
 public class ArchivoAdjuntoService {
-
-    @Value("${ruta.archivos}")
-    private String directorioArchivos;
 
     @Autowired
     private ArchivoAdjuntoRepository archivoAdjuntoRepository;
 
+    @Autowired
+    private GestionArchivosService gestionArchivosService;
 
-    public String guardarArchivo(MultipartFile archivo) throws IOException {
-
-        String contentType = archivo.getContentType();
-        if (!("application/pdf".equals(contentType)
-                || "application/msword".equals(contentType)
-                || "application/vnd.openxmlformats-officedocument.wordprocessingml.document".equals(contentType)
-                || "application/vnd.ms-excel".equals(contentType)
-                || "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet".equals(contentType))) {
-            throw new IllegalArgumentException("Formato de archivo no permitido. Solo se permiten archivos Word, Excel o PDF.");
-        }
-
-        Path rutaDirectorio = Paths.get(directorioArchivos);
-        if (!Files.exists(rutaDirectorio)) {
-            Files.createDirectories(rutaDirectorio);
-        }
-
-        String nombreArchivo = UUID.randomUUID().toString() + "_" + archivo.getOriginalFilename();
-        String rutaArchivo = directorioArchivos + File.separator + nombreArchivo;
-
-        File destino = new File(rutaArchivo);
-        destino.getParentFile().mkdirs();
-        archivo.transferTo(destino);
-
-        return nombreArchivo;
-    }
-
-    public List<ArchivoAdjunto> getArchivosAdjuntosByRequerimientoId (Long requerimientoID) throws NotFoundException {
-        List<ArchivoAdjunto> archivosAdjuntos = archivoAdjuntoRepository.findByRequerimiento_Id(requerimientoID);
-
-        if(archivosAdjuntos.isEmpty()){
-            throw new NotFoundException("No existen archivos adjuntos pora el requerimiento: " + requerimientoID);
-        }
-        return archivosAdjuntos;
-    }
-
-    public ArchivoAdjunto getArchivoAdjuntoById(Long id) throws NotFoundException {
-        ArchivoAdjunto archivoAdjunto = archivoAdjuntoRepository.findById(id).orElse(null);
-        if(archivoAdjunto == null){
-            throw new NotFoundException("Archivo no encontrado con id " + id);
-        }
+    public ArchivoAdjunto crear(MultipartFile archivo, Requerimiento requerimiento) throws IOException, BadRequestException {
+        ArchivoGuardado guardado = gestionArchivosService.guardar(archivo, CarpetaArchivos.REQUERIMIENTOS, FormatoArchivo.ADJUNTOS);
+        ArchivoAdjunto archivoAdjunto = new ArchivoAdjunto();
+        archivoAdjunto.setNombre(guardado.nombre());
+        archivoAdjunto.setRuta(guardado.ruta());
+        archivoAdjunto.setRequerimiento(requerimiento);
         return archivoAdjunto;
     }
 
-//    public ArchivoAdjunto deleteArchivoAdjuntoById(Long id) throws NotFoundException {
-//        ArchivoAdjunto archivoAdjunto = archivoAdjuntoRepository.findById(id).orElse(null);
-//        if(archivoAdjunto == null){
-//            throw new NotFoundException("Archivo no encontrado con id " + id);
-//        }
-//        archivoAdjuntoRepository.delete(archivoAdjunto);
-//        return archivoAdjunto;
-//    }
+    public List<ArchivoAdjunto> getArchivosAdjuntosByRequerimientoId(Long requerimientoID) {
+        return archivoAdjuntoRepository.findByRequerimiento_Id(requerimientoID);
+    }
 
-    public ArchivoAdjunto deleteArchivoAdjuntoById(Long id) throws NotFoundException {
-        ArchivoAdjunto archivoAdjunto = archivoAdjuntoRepository.findById(id).orElse(null);
-        if (archivoAdjunto == null) {
-            throw new NotFoundException("Archivo no encontrado con id " + id);
-        }
+    public ArchivoAdjunto obtenerDeRequerimiento(Long archivoId, Long requerimientoId) throws NotFoundException {
+        return archivoAdjuntoRepository.findByIdAndRequerimiento_Id(archivoId, requerimientoId)
+                .orElseThrow(() -> new NotFoundException("Archivo no encontrado"));
+    }
 
-        File archivoFisico = new File(directorioArchivos + "/" + archivoAdjunto.getRuta());
-        if (archivoFisico.exists()) {
-            archivoFisico.delete();
-        }
+    public ArchivoDescarga descargar(ArchivoAdjunto archivoAdjunto) throws NotFoundException {
+        return gestionArchivosService.leer(CarpetaArchivos.REQUERIMIENTOS, archivoAdjunto.getRuta(), archivoAdjunto.getNombre());
+    }
 
+    public ArchivoAdjunto eliminar(ArchivoAdjunto archivoAdjunto) {
+        archivoAdjunto.getRequerimiento().getArchivosAdjuntos()
+                .removeIf(existente -> existente.getId().equals(archivoAdjunto.getId()));
         archivoAdjuntoRepository.delete(archivoAdjunto);
+        gestionArchivosService.eliminar(CarpetaArchivos.REQUERIMIENTOS, archivoAdjunto.getRuta());
         return archivoAdjunto;
     }
-
-    public ArchivoAdjunto findByNombre(String ruta) throws NotFoundException {
-        ArchivoAdjunto archivo = archivoAdjuntoRepository.findByRuta(ruta);
-        if(archivo == null){
-            throw new NotFoundException("Archivo no encontrado con la ruta " + ruta);
-        }
-        return archivo;
-    }
-
 }

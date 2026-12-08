@@ -2,30 +2,36 @@ package com.api.sgri.service;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.UUID;
+import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.api.sgri.dto.UsuarioActualizarRequest;
 import com.api.sgri.dto.UsuarioEmpresaDTO;
+import com.api.sgri.dto.UsuarioRegistroRequest;
+import com.api.sgri.dto.UsuarioResumenDTO;
 import com.api.sgri.exception.BadRequestException;
 import com.api.sgri.exception.DuplicateUserException;
+import com.api.sgri.exception.ForbiddenException;
 import com.api.sgri.exception.NotFoundException;
 import com.api.sgri.mapper.UsuarioEmpresaMapper;
+import com.api.sgri.model.ArchivoAdjunto;
+import com.api.sgri.model.ArchivoComentario;
+import com.api.sgri.model.CarpetaArchivos;
+import com.api.sgri.model.Comentario;
+import com.api.sgri.model.Requerimiento;
 import com.api.sgri.model.UsuarioEmpresa;
 import com.api.sgri.repository.UsuarioEmpresaRepository;
-
-
+import com.api.sgri.security.UsuarioActual;
 
 @Service
 public class UsuarioEmpresaService {
@@ -33,49 +39,43 @@ public class UsuarioEmpresaService {
     static final String MENSAJE_PASSWORD_INSEGURA =
             "La contraseña debe tener al menos 8 caracteres, una minúscula, una mayúscula, un número y un carácter especial";
 
-    private static final Pattern EMAIL_VALIDO = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
     private static final Pattern PASSWORD_SEGURA =
             Pattern.compile("^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[^A-Za-z0-9]).{8,}$");
     private static final int PASSWORD_MAX_BYTES = 72;
 
     @Autowired
     private UsuarioEmpresaRepository usuarioEmpresaRepository;
+
     @Autowired
     private UsuarioEmpresaMapper usuarioEmpresaMapper;
 
     @Autowired
     private PasswordEncoder passwordEncoder;
 
-    @Value("${ruta.archivos}")
-    private String rutaArchivos;
+    @Autowired
+    private UsuarioActual usuarioActual;
 
-    public UsuarioEmpresa crearUsuarioEmpresa(UsuarioEmpresaDTO usuarioEmpresaDTO) throws Exception {
-        validarDatosRegistro(usuarioEmpresaDTO);
+    @Autowired
+    private GestionArchivosService gestionArchivosService;
 
-        Boolean existUsuarioEmpresaWithSameEmail = usuarioEmpresaRepository.existsByEmail(usuarioEmpresaDTO.getEmail());
-        Boolean existUsuarioEmpresaWithSameUserName = usuarioEmpresaRepository.existsByUserName(usuarioEmpresaDTO.getUserName());
-        Boolean existUsuarioEmpresaWithSameLegajo= usuarioEmpresaRepository.existsByLegajo(usuarioEmpresaDTO.getLegajo());
+    public UsuarioEmpresa crearUsuarioEmpresa(UsuarioRegistroRequest request) throws BadRequestException, DuplicateUserException {
+        validarPassword(request.getPassword());
 
-        if (existUsuarioEmpresaWithSameEmail || existUsuarioEmpresaWithSameUserName || existUsuarioEmpresaWithSameLegajo) {
+        if (usuarioEmpresaRepository.existsByEmail(request.getEmail())
+                || usuarioEmpresaRepository.existsByUserName(request.getUserName())
+                || usuarioEmpresaRepository.existsByLegajo(request.getLegajo())) {
             throw new DuplicateUserException("Nombre de usuario, email o legajo duplicado");
         }
 
-        //UsuarioEmpresa usuarioEmpresa = usuarioEmpresaMapper.fromDTO(usuarioEmpresaDTO);
-
-        String hashedPassword = passwordEncoder.encode(usuarioEmpresaDTO.getPassword());
-
-            UsuarioEmpresa usuarioEmpresa = new UsuarioEmpresa(
-            usuarioEmpresaDTO.getNombre(),
-            usuarioEmpresaDTO.getApellido(),
-            usuarioEmpresaDTO.getEmail(),
-            //usuarioEmpresaDTO.getPassword(),
-            hashedPassword,
-            usuarioEmpresaDTO.getUserName(),
-            usuarioEmpresaDTO.getLegajo(),
-            usuarioEmpresaDTO.getCargo(),
-            usuarioEmpresaDTO.getDepartamento()
-        );
-        usuarioEmpresa.setPassword(hashedPassword);
+        UsuarioEmpresa usuarioEmpresa = new UsuarioEmpresa(
+                request.getNombre(),
+                request.getApellido(),
+                request.getEmail(),
+                passwordEncoder.encode(request.getPassword()),
+                request.getUserName(),
+                request.getLegajo(),
+                request.getCargo(),
+                request.getDepartamento());
 
         usuarioEmpresaRepository.save(usuarioEmpresa);
         return usuarioEmpresa;
@@ -86,102 +86,108 @@ public class UsuarioEmpresaService {
                 .orElseThrow(() -> new NotFoundException("Usuario no encontrado"));
     }
 
-    public UsuarioEmpresaDTO updateUsuarioEmpresa(UsuarioEmpresa usuarioEmpresa, UsuarioEmpresaDTO usuarioEmpresaDTO) throws Exception {
-        if (!esVacio(usuarioEmpresaDTO.getPassword())) {
-            validarPassword(usuarioEmpresaDTO.getPassword());
+    public UsuarioEmpresaDTO updateUsuarioEmpresa(Long id, UsuarioActualizarRequest request)
+            throws ForbiddenException, NotFoundException, BadRequestException, DuplicateUserException {
+        verificarPropietario(id);
+        UsuarioEmpresa usuarioEmpresa = getUsuarioEmpresaByIdEntity(id);
+
+        boolean cambiaPassword = !esVacio(request.getPassword());
+        if (cambiaPassword) {
+            validarPassword(request.getPassword());
         }
 
-        Boolean existUsuarioEmpresaWithSameEmail = usuarioEmpresaRepository.existsByEmail(usuarioEmpresaDTO.getEmail())
-                && !usuarioEmpresa.getEmail().equals(usuarioEmpresaDTO.getEmail());
-        Boolean existUsuarioEmpresaWithSameUserName = usuarioEmpresaRepository.existsByUserName(usuarioEmpresaDTO.getUserName())
-                && !usuarioEmpresa.getUserName().equals(usuarioEmpresaDTO.getUserName());
-        Boolean existUsuarioEmpresaWithSameLegajo = usuarioEmpresaRepository.existsByLegajo(usuarioEmpresaDTO.getLegajo())
-                && usuarioEmpresa.getLegajo() != usuarioEmpresaDTO.getLegajo();
-
-        if (existUsuarioEmpresaWithSameEmail || existUsuarioEmpresaWithSameUserName || existUsuarioEmpresaWithSameLegajo) {
-            throw new DuplicateUserException("Nombre de usuario, email o legajo duplicado");
+        if (!request.getEmail().equals(usuarioEmpresa.getEmail()) && usuarioEmpresaRepository.existsByEmail(request.getEmail())) {
+            throw new DuplicateUserException("Ya existe un usuario con ese email");
         }
-        usuarioEmpresa.setNombre(usuarioEmpresaDTO.getNombre());
-        usuarioEmpresa.setApellido(usuarioEmpresaDTO.getApellido());
-        usuarioEmpresa.setEmail(usuarioEmpresaDTO.getEmail());
-        usuarioEmpresa.setUserName(usuarioEmpresaDTO.getUserName());
-        usuarioEmpresa.setLegajo(usuarioEmpresaDTO.getLegajo());
-        usuarioEmpresa.setCargo(usuarioEmpresaDTO.getCargo());
-        usuarioEmpresa.setDepartamento(usuarioEmpresaDTO.getDepartamento());
 
-        if (usuarioEmpresaDTO.getPassword() != null && !usuarioEmpresaDTO.getPassword().isEmpty()) {
-            usuarioEmpresa.setPassword(passwordEncoder.encode(usuarioEmpresaDTO.getPassword()));
+        usuarioEmpresa.setEmail(request.getEmail());
+        usuarioEmpresa.setCargo(request.getCargo());
+        usuarioEmpresa.setDepartamento(request.getDepartamento());
+        if (cambiaPassword) {
+            usuarioEmpresa.setPassword(passwordEncoder.encode(request.getPassword()));
         }
 
         usuarioEmpresaRepository.save(usuarioEmpresa);
         return usuarioEmpresaMapper.toDTO(usuarioEmpresa);
     }
 
-    public List<UsuarioEmpresaDTO> getUsuarioEmpresas() {
+    public List<UsuarioResumenDTO> getUsuarioEmpresas() {
         return usuarioEmpresaRepository.findAll().stream()
-                .map(usuarioEmpresaMapper::toDTO)
-                .collect(Collectors.toList());
+                .map(usuarioEmpresaMapper::toResumen)
+                .toList();
     }
 
-
-    public UsuarioEmpresaDTO getUsuarioEmpresaById(Long id) throws NotFoundException {
-        UsuarioEmpresa usuario = usuarioEmpresaRepository.findById(id)
-                .orElseThrow(() -> new NotFoundException("Usuario no encontrado"));
-        return usuarioEmpresaMapper.toDTO(usuario);
+    public UsuarioEmpresaDTO getUsuarioEmpresaById(Long id) throws ForbiddenException, NotFoundException {
+        verificarPropietario(id);
+        return usuarioEmpresaMapper.toDTO(getUsuarioEmpresaByIdEntity(id));
     }
-
-    public UsuarioEmpresa getUsuarioEmpresaByEmail(String email) throws NotFoundException {
-        UsuarioEmpresa usuario = usuarioEmpresaRepository.findByEmail(email)
-                .orElseThrow(() -> new NotFoundException("Usuario no encontrado"));
-        return usuario;
-    }
-//    public UsuarioEmpresa getUsuarioEmpresaByEmail(String email) {
-//        return usuarioEmpresaRepository.findByEmail(email).orElse(null);
-//    }
 
     public UsuarioEmpresa getUsuarioEmpresaByUserName(String userName) {
         return usuarioEmpresaRepository.findByUserName(userName).orElse(null);
     }
 
-
-    public UsuarioEmpresa deleteUsuarioEmpresa(Long id) throws NotFoundException {
-            UsuarioEmpresa usuario = usuarioEmpresaRepository.findById(id)
-                    .orElseThrow(() -> new NotFoundException("No existe usuario con id: " + id));
-
-            usuarioEmpresaRepository.delete(usuario);
-            
-            return usuario;
+    @Transactional(rollbackFor = Exception.class)
+    public UsuarioEmpresa deleteUsuarioEmpresa(Long id) throws ForbiddenException, NotFoundException {
+        verificarPropietario(id);
+        UsuarioEmpresa usuario = getUsuarioEmpresaByIdEntity(id);
+        eliminarArchivosDe(usuario);
+        usuarioEmpresaRepository.delete(usuario);
+        return usuario;
     }
 
-    public UsuarioEmpresa actualizarFotoPerfil(Long id, MultipartFile archivo) throws IOException, NotFoundException {
-        UsuarioEmpresa usuario = usuarioEmpresaRepository.findById(id)
-                .orElseThrow(() -> new NotFoundException("Usuario no encontrado"));
-    
-        if (archivo == null || archivo.isEmpty()) {
-            throw new IOException("No se proporcionó un archivo válido");
+    @Transactional(rollbackFor = Exception.class)
+    public UsuarioEmpresa actualizarFotoPerfil(Long id, MultipartFile archivo)
+            throws ForbiddenException, IOException, NotFoundException, BadRequestException {
+        verificarPropietario(id);
+        UsuarioEmpresa usuario = getUsuarioEmpresaByIdEntity(id);
+
+        String fotoAnterior = usuario.getFotoPerfil();
+        String fotoNueva = gestionArchivosService.guardar(archivo, CarpetaArchivos.FOTOS, FormatoArchivo.IMAGENES).ruta();
+
+        usuario.setFotoPerfil(fotoNueva);
+        UsuarioEmpresa actualizado = usuarioEmpresaRepository.save(usuario);
+        if (fotoAnterior != null) {
+            gestionArchivosService.eliminar(carpetaDeFoto(fotoAnterior), fotoAnterior);
         }
-    
-        String nombreArchivo = UUID.randomUUID().toString() + "-" + archivo.getOriginalFilename();
-        Path destino = Paths.get(rutaArchivos, nombreArchivo);
-        Files.copy(archivo.getInputStream(), destino, StandardCopyOption.REPLACE_EXISTING);
-    
-        usuario.setFotoPerfil(nombreArchivo);
-        return usuarioEmpresaRepository.save(usuario);
+        return actualizado;
     }
 
-    private void validarDatosRegistro(UsuarioEmpresaDTO dto) throws BadRequestException {
-        if (esVacio(dto.getNombre()) || esVacio(dto.getApellido()) || esVacio(dto.getEmail())
-                || esVacio(dto.getUserName()) || esVacio(dto.getCargo()) || esVacio(dto.getDepartamento())
-                || esVacio(dto.getPassword())) {
-            throw new BadRequestException("Todos los campos son obligatorios");
+    private void eliminarArchivosDe(UsuarioEmpresa usuario) {
+        if (usuario.getFotoPerfil() != null) {
+            gestionArchivosService.eliminar(carpetaDeFoto(usuario.getFotoPerfil()), usuario.getFotoPerfil());
         }
-        if (!EMAIL_VALIDO.matcher(dto.getEmail()).matches()) {
-            throw new BadRequestException("El email no tiene un formato válido");
+
+        Map<Long, Requerimiento> requerimientos = new LinkedHashMap<>();
+        usuario.getRequerimientosEmitidos().forEach(requerimiento -> requerimientos.putIfAbsent(requerimiento.getId(), requerimiento));
+        usuario.getRequerimientosPropietario().forEach(requerimiento -> requerimientos.putIfAbsent(requerimiento.getId(), requerimiento));
+
+        Map<Long, Comentario> comentarios = new LinkedHashMap<>();
+        for (Requerimiento requerimiento : requerimientos.values()) {
+            for (ArchivoAdjunto archivoAdjunto : requerimiento.getArchivosAdjuntos()) {
+                gestionArchivosService.eliminar(CarpetaArchivos.REQUERIMIENTOS, archivoAdjunto.getRuta());
+            }
+            requerimiento.getComentarios().forEach(comentario -> comentarios.putIfAbsent(comentario.getId(), comentario));
         }
-        if (dto.getLegajo() <= 0) {
-            throw new BadRequestException("El legajo debe ser un número positivo");
+        usuario.getComentarios().forEach(comentario -> comentarios.putIfAbsent(comentario.getId(), comentario));
+
+        Set<Long> archivosComentario = new HashSet<>();
+        for (Comentario comentario : comentarios.values()) {
+            for (ArchivoComentario archivoComentario : comentario.getArchivosComentario()) {
+                if (archivosComentario.add(archivoComentario.getId())) {
+                    gestionArchivosService.eliminar(CarpetaArchivos.COMENTARIOS, archivoComentario.getRuta());
+                }
+            }
         }
-        validarPassword(dto.getPassword());
+    }
+
+    private static CarpetaArchivos carpetaDeFoto(String ruta) {
+        return AlmacenamientoArchivosService.esNombreGenerado(ruta) ? CarpetaArchivos.FOTOS : CarpetaArchivos.REQUERIMIENTOS;
+    }
+
+    private void verificarPropietario(Long id) throws ForbiddenException {
+        if (!id.equals(usuarioActual.id())) {
+            throw new ForbiddenException("Un usuario solo puede ver y modificar sus propios datos");
+        }
     }
 
     private void validarPassword(String password) throws BadRequestException {

@@ -7,8 +7,10 @@ import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import com.api.sgri.dto.CategoriaTipoDTO;
 import com.api.sgri.dto.TipoRequerimientoDTO;
 import com.api.sgri.exception.NotFoundException;
+import com.api.sgri.mapper.CategoriaTipoMapper;
 import com.api.sgri.mapper.TipoRequerimientoMapper;
 import com.api.sgri.model.CategoriaTipo;
 
@@ -26,6 +28,8 @@ public class TipoRequerimientoService {
     private CategoriaTipoRepository categoriaTipoRepository;
     @Autowired
     private TipoRequerimientoMapper tipoRequerimientoMapper;
+    @Autowired
+    private CategoriaTipoMapper categoriaTipoMapper;
 
     public TipoRequerimiento crearTipoRequerimiento(TipoRequerimiento tipoRequerimiento){        
         tipoRequerimientoRepository.save(tipoRequerimiento);
@@ -40,18 +44,8 @@ public class TipoRequerimientoService {
 
     public TipoRequerimiento getTipoRequerimentoById(Long id) throws NotFoundException {
         TipoRequerimiento tipoRequerimiento = tipoRequerimientoRepository.findById(id)
-                .orElseThrow(() -> new NotFoundException("Requerimiento no encontrado"));
+                .orElseThrow(() -> new NotFoundException("Tipo de requerimiento no encontrado"));
         return tipoRequerimiento;
-    }
-
-    public TipoRequerimiento deleteTipoRequerimiento(Long id) throws NotFoundException {
-
-        TipoRequerimiento tipoRequerimiento = tipoRequerimientoRepository.findById(id)
-                .orElseThrow(() -> new NotFoundException("No existe usuario con id: " + id));
-
-        tipoRequerimientoRepository.delete(tipoRequerimiento);
-        
-        return tipoRequerimiento; // Retornar el tipo eliminado 
     }
 
     public CategoriaTipo crearCategoriaTipo(CategoriaTipo categoriaTipo){        
@@ -60,9 +54,10 @@ public class TipoRequerimientoService {
     }
 
 
-    public List<CategoriaTipo> getCategorias(Long tipoRequerimientoId){
-        return categoriaTipoRepository.findByTipoRequerimiento_Id(tipoRequerimientoId);
-
+    public List<CategoriaTipoDTO> getCategorias(Long tipoRequerimientoId){
+        return categoriaTipoRepository.findByTipoRequerimiento_Id(tipoRequerimientoId).stream()
+                .map(categoriaTipoMapper::toDTO)
+                .toList();
     }
 
 

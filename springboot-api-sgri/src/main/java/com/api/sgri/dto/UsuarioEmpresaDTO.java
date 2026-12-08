@@ -3,6 +3,7 @@ package com.api.sgri.dto;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import lombok.Data;
+import lombok.ToString;
 
 @Data
 public class UsuarioEmpresaDTO {
@@ -11,6 +12,7 @@ public class UsuarioEmpresaDTO {
     private String nombre;
     private String apellido;
     private String email;
+    @ToString.Exclude
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private String password;
     private String userName;

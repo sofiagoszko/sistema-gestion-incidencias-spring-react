@@ -1,45 +1,61 @@
 package com.api.sgri.service;
 
+import java.time.Duration;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.UUID;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import com.api.sgri.exception.NotFoundException;
+
+import com.api.sgri.exception.TooManyRequestsException;
 import com.api.sgri.exception.UnauthorizedException;
-import com.api.sgri.jwt.JwtToken;
+import com.api.sgri.jwt.JwtService;
 import com.api.sgri.model.UsuarioEmpresa;
+import com.api.sgri.security.LimitesDeAcceso;
+
+import jakarta.annotation.PostConstruct;
 
 @Service
 public class AuthService {
 
     @Autowired
     private UsuarioEmpresaService usuarioEmpresaService;
-    
+
     @Autowired
     private PasswordEncoder passwordEncoder;
 
-    public String loginByCredentials(String userName, String password) throws NotFoundException, UnauthorizedException {
-        
-        UsuarioEmpresa usuarioEmpresa = usuarioEmpresaService.getUsuarioEmpresaByUserName(userName);
-    
-        if (usuarioEmpresa == null) {
-            throw new NotFoundException("No existe usuario con nombre de usuario: " + userName);
+    @Autowired
+    private JwtService jwtService;
+
+    @Autowired
+    private LimitesDeAcceso limitesDeAcceso;
+
+    private String hashFicticio;
+
+    @PostConstruct
+    void inicializarHashFicticio() {
+        hashFicticio = passwordEncoder.encode(UUID.randomUUID().toString());
+    }
+
+    public String loginByCredentials(String userName, String password)
+            throws UnauthorizedException, TooManyRequestsException {
+        String clave = userName.toLowerCase(Locale.ROOT);
+        Optional<Duration> bloqueo = limitesDeAcceso.loginPorUsuario().bloqueo(clave);
+        if (bloqueo.isPresent()) {
+            throw new TooManyRequestsException(bloqueo.get());
         }
 
-        if (!passwordEncoder.matches(password, usuarioEmpresa.getPassword())) {
+        UsuarioEmpresa usuarioEmpresa = usuarioEmpresaService.getUsuarioEmpresaByUserName(userName);
+        String hash = usuarioEmpresa != null ? usuarioEmpresa.getPassword() : hashFicticio;
+        boolean passwordValida = passwordEncoder.matches(password, hash);
+
+        if (usuarioEmpresa == null || !passwordValida) {
+            limitesDeAcceso.loginPorUsuario().consumir(clave);
             throw new UnauthorizedException("Credenciales inválidas");
         }
-    
 
-        String token = JwtToken
-                .generateToken()
-                .addClaim("userName", usuarioEmpresa.getUserName())
-                .addClaim("role", "USER")
-                .addClaim("id", usuarioEmpresa.getId())
-                //.addClaim("password", usuarioEmpresa.getPassword())
-                .setSubject(usuarioEmpresa.getUserName())
-                .setTimeHours(10) //token valido por 10 horas
-                .build();
-    
-        return token;
+        return jwtService.generar(usuarioEmpresa);
     }
 }

@@ -11,5 +11,7 @@ public interface RequerimientoRepository extends JpaRepository<Requerimiento, Lo
     Optional<Requerimiento> findById(Long requerimientoId);
 
     List<Requerimiento> findByUsuarioDestinatario_Id(Long usuarioDestinatario);
-    List<Requerimiento> findByUsuarioEmisor_Id(Long usuarioDestinatario); 
+    List<Requerimiento> findByUsuarioEmisor_Id(Long usuarioDestinatario);
+
+    boolean existsByCodigo(String codigo);
 }

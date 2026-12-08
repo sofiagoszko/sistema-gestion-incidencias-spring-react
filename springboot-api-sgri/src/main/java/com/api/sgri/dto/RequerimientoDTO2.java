@@ -16,10 +16,10 @@ public class RequerimientoDTO2 {
     private String codigo;
     private String categoriaTipo;
     private TipoRequerimientoDTO tipoRequerimiento;
-    private UsuarioEmpresaDTO usuarioEmisor;
-    private UsuarioEmpresaDTO usuarioDestinatario;
+    private UsuarioResumenDTO usuarioEmisor;
+    private UsuarioResumenDTO usuarioDestinatario;
     private List<ComentarioDTO> comentarios;
-    private List<String> archivosAdjuntos;
+    private List<ArchivoDTO> archivosAdjuntos;
 
     public RequerimientoDTO2(){
 
@@ -27,9 +27,9 @@ public class RequerimientoDTO2 {
 
     public RequerimientoDTO2(Long id, String estado, String prioridad, String fechaHora,
                              String asunto, String descripcion, String codigo, String categoriaTipo,
-                             TipoRequerimientoDTO tipoRequerimiento, UsuarioEmpresaDTO usuarioEmisor,
-                             UsuarioEmpresaDTO usuarioDestinatario, List<ComentarioDTO> comentarios,
-                             List<String> archivosAdjuntos) {
+                             TipoRequerimientoDTO tipoRequerimiento, UsuarioResumenDTO usuarioEmisor,
+                             UsuarioResumenDTO usuarioDestinatario, List<ComentarioDTO> comentarios,
+                             List<ArchivoDTO> archivosAdjuntos) {
         this.id = id;
         this.estado = estado;
         this.prioridad = prioridad;

@@ -1,52 +1,21 @@
 package com.api.sgri.mapper;
 
-import com.api.sgri.dto.ArchivoAdjuntoDTO;
-import com.api.sgri.model.ArchivoAdjunto;
-import com.api.sgri.model.Requerimiento;
-import com.api.sgri.repository.RequerimientoRepository;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import com.api.sgri.config.AppProperties;
+import com.api.sgri.dto.ArchivoDTO;
+import com.api.sgri.model.ArchivoAdjunto;
 
 @Component
 public class ArchivoAdjuntoMapper {
 
-    @Value("${app.base-url}")
-    private String baseUrl;
-
     @Autowired
-    RequerimientoRepository requerimientoRepository;
+    private AppProperties appProperties;
 
-    public ArchivoAdjuntoDTO toDTO(ArchivoAdjunto archivoAdjunto) {
-        ArchivoAdjuntoDTO dto = new ArchivoAdjuntoDTO();
-
-        dto.setId(archivoAdjunto.getId());
-        dto.setNombre(archivoAdjunto.getNombre());
-
-        dto.setRequerimiento(archivoAdjunto.getRequerimiento().getId());
-
-        String url = String.format("%s/api/requerimiento/archivoAdjunto/%s",
-                baseUrl, archivoAdjunto.getRuta());
-
-        dto.setRuta(url);
-        return dto;
+    public ArchivoDTO toDTO(ArchivoAdjunto archivoAdjunto) {
+        String url = String.format("%s/api/requerimiento/requerimientos/%d/archivos/%d/descarga",
+                appProperties.baseUrl(), archivoAdjunto.getRequerimiento().getId(), archivoAdjunto.getId());
+        return new ArchivoDTO(archivoAdjunto.getId(), archivoAdjunto.getNombre(), url);
     }
-
-    public ArchivoAdjunto fromDTO(ArchivoAdjuntoDTO archivoAdjuntoDTO) {
-        ArchivoAdjunto archivoAdjunto = new ArchivoAdjunto();
-
-        archivoAdjunto.setId(archivoAdjuntoDTO.getId());
-        archivoAdjunto.setNombre(archivoAdjuntoDTO.getNombre());
-        archivoAdjunto.setRuta("uploads/" + archivoAdjuntoDTO.getNombre());
-
-        if (archivoAdjuntoDTO.getRequerimiento() != null) {
-            Requerimiento requerimiento = requerimientoRepository.findById(archivoAdjuntoDTO.getRequerimiento())
-                    .orElseThrow(() -> new RuntimeException("Requerimiento no encontrado"));
-            archivoAdjunto.setRequerimiento(requerimiento);
-        }
-
-        return archivoAdjunto;
-    }
-
 }

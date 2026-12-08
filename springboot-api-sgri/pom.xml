@@ -66,6 +66,11 @@
 			<version>0.9.1</version>
 		</dependency>
 		<dependency>
+			<groupId>com.bucket4j</groupId>
+			<artifactId>bucket4j_jdk17-core</artifactId>
+			<version>8.23.0</version>
+		</dependency>
+		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-validation</artifactId>
 		</dependency>
@@ -128,7 +133,7 @@
     			<artifactId>maven-surefire-plugin</artifactId>
     			<version>3.2.5</version>
    	 			<configuration>
-       			 <skipTests>true</skipTests>
+       			 <excludedGroups>integracion</excludedGroups>
    			 </configuration>
 		</plugin>
 		</plugins>

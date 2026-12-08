@@ -1,7 +1,8 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, type ChangeEvent, type FormEvent } from "react";
 import { useNavigate, Link, useParams, useLocation } from "react-router";
 import axios from "axios";
 import Swal from "sweetalert2";
+import { Usuario } from "../../types/Usuario";
 
 //import "./Registro.css";
 
@@ -12,6 +13,20 @@ const ORIGENES_PERMITIDOS = [
   "/requerimiento/solicitudes",
 ];
 
+interface RequerimientoForm {
+  estado: string;
+  prioridad: string;
+  fechaHora: string;
+  asunto: string;
+  descripcion: string;
+  categoriaTipo: string;
+  tipoRequerimiento: string;
+  tipoRequerimientoId?: number | "";
+  usuarioEmisor: string;
+  usuarioEmisorId?: number | "";
+  usuarioDestinatario: number | string;
+}
+
 function EditarRequerimiento() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -19,8 +34,8 @@ function EditarRequerimiento() {
   const from = location.state?.from;
   const origen = ORIGENES_PERMITIDOS.includes(from) ? from : "/home";
 
-  const[usuarios, setUsuarios] = useState([]);
-  const [requerimiento, setRequerimiento] = useState({
+  const[usuarios, setUsuarios] = useState<Usuario[]>([]);
+  const [requerimiento, setRequerimiento] = useState<RequerimientoForm>({
     estado: "",
     prioridad: "",
     fechaHora: "",
@@ -32,7 +47,7 @@ function EditarRequerimiento() {
     usuarioDestinatario:"",
   });
 
-  const { estado, prioridad, fechaHora, asunto, descripcion, categoriaTipo, tipoRequerimiento, usuarioEmisor, usuarioDestinatario} = requerimiento;
+  const { estado, prioridad, asunto, descripcion, categoriaTipo, tipoRequerimiento, usuarioEmisor, usuarioDestinatario} = requerimiento;
 
   useEffect(() => {
     cargarRequerimiento();
@@ -81,7 +96,7 @@ function EditarRequerimiento() {
     }
   };
 
-  const onInputChange = (e) => {
+  const onInputChange = (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
     setRequerimiento((prevState) => ({
       ...prevState,
@@ -89,7 +104,7 @@ function EditarRequerimiento() {
     }));
   };
 
-  const onSubmit = async (e) => {
+  const onSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     try {

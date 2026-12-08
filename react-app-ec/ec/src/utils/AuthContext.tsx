@@ -1,9 +1,23 @@
-import { useState, useEffect, createContext, useContext } from 'react';
+import {
+  useState,
+  useEffect,
+  createContext,
+  useContext,
+  type Dispatch,
+  type ReactNode,
+  type SetStateAction,
+} from 'react';
 import { useNavigate } from 'react-router';
 
-const AuthContext = createContext(); // Crear contexto
+interface AuthContextValue {
+    isAuthenticated: boolean;
+    setIsAuthenticated: Dispatch<SetStateAction<boolean>>;
+    handleLogout: () => void;
+}
 
-export const AuthProvider = ({ children }) => {
+const AuthContext = createContext<AuthContextValue | undefined>(undefined); // Crear contexto
+
+export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const [isAuthenticated, setIsAuthenticated] = useState(() => {
         return localStorage.getItem('authToken') !== null;
     });
@@ -12,15 +26,15 @@ export const AuthProvider = ({ children }) => {
     }, [isAuthenticated]);
 
 
-    const navigate = useNavigate();  
+    const navigate = useNavigate();
 
     const handleLogout = () => {
         localStorage.removeItem('authToken');
         localStorage.removeItem('user');
         localStorage.removeItem('userId');
         setIsAuthenticated(false);
-        navigate("/"); 
-    }    
+        navigate("/");
+    }
 
     return (
         <AuthContext.Provider value={{ isAuthenticated, setIsAuthenticated, handleLogout }}>

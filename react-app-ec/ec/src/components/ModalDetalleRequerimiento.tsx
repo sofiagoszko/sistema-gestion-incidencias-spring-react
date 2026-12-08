@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, useRef, useState } from "react";
 import { Requerimiento } from "../types/Requerimiento";
 import ColoresEstado from "../utils/ColoresEstado";
 import axios from "axios";
@@ -28,7 +28,7 @@ const ModalDetalleRequerimiento = ({
   const [cargarComentario, setCargarComentario] = useState(false);
   const authToken = localStorage.getItem("authToken");
   const userId = localStorage.getItem("userId");
-  const fileInputRef = useRef(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!e.target.files) return; // Ensure files exist
@@ -79,7 +79,7 @@ const ModalDetalleRequerimiento = ({
       .then((res) => {
         setComentarios(
           [...comentarios, res.data.data].sort(
-            (a, b) => new Date(b.fecha_hora) - new Date(a.fecha_hora)
+            (a, b) => new Date(b.fecha_hora).getTime() - new Date(a.fecha_hora).getTime()
           )
         );
         setNuevoComentario("");
@@ -138,7 +138,7 @@ const ModalDetalleRequerimiento = ({
                       <b>Prioridad</b>
                       <br />
                       <span
-                        className={`${ColoresEstado[requerimiento.prioridad]}`}
+                        className={`${ColoresEstado[requerimiento.prioridad as keyof typeof ColoresEstado]}`}
                       >
                         {requerimiento.prioridad}
                       </span>

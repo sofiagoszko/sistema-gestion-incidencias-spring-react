@@ -1,23 +1,26 @@
-import React, { useState, useEffect, FormEvent } from "react";
+import { useState, useEffect, FormEvent } from "react";
 import { useNavigate, Link } from "react-router";
 import Layout from "../../components/Layout";
 import "./Nuevo.css"; // Importa los estilos CSS
 import axios from "axios";
 import { toast } from "react-toastify";
+import { TipoRequerimiento } from "../../types/TipoRequerimiento";
+import { Categoria } from "../../types/Categoria";
+import { Usuario } from "../../types/Usuario";
 
 const Nuevo = () => {
   const authToken = localStorage.getItem("authToken") || "";
   const userId = localStorage.getItem("userId") || "";
   const navigate = useNavigate();
-  const [tipos, setTipos] = useState([]);
-  const [tipo, setTipo] = useState();
-  const [categoriasSeleccionables, setCategoriasSeleccionables] = useState();
-  const [usuarios, setUsuarios] = useState();
+  const [tipos, setTipos] = useState<TipoRequerimiento[]>([]);
+  const [tipo, setTipo] = useState<number>();
+  const [categoriasSeleccionables, setCategoriasSeleccionables] = useState<Categoria[]>();
+  const [usuarios, setUsuarios] = useState<Usuario[]>();
   const [destinatario, setDestinatario] = useState(0);
   const [prioridad, setPrioridad] = useState("");
   const [asunto, setAsunto] = useState("");
   const [descripcion, setDescripcion] = useState("");
-  const [categoria, setCategoria] = useState();
+  const [categoria, setCategoria] = useState<string>();
   const [adjuntos, setAdjuntos] = useState<File[]>();
 
   useEffect(() => {
@@ -67,14 +70,14 @@ const Nuevo = () => {
             categoriaTipo: categoria,
             tipoRequerimiento: tipo,
             usuarioEmisor: userId,
-            usuarioDestinatario: parseInt(destinatario),
+            usuarioDestinatario: destinatario,
           }),
         ],
         { type: "application/json" }
       )
     );
     if (adjuntos)
-      adjuntos.forEach((file, index) => {
+      adjuntos.forEach((file) => {
         formData.append(`archivos`, file);
       });
 
@@ -84,7 +87,7 @@ const Nuevo = () => {
         Authorization: `Bearer ${authToken}`,
       },
       body: formData,
-    }).then((res) => {
+    }).then(() => {
       toast("Requerimiento creado con exito");
       setTimeout(() => navigate("/home"), 3000);
     });
@@ -109,7 +112,7 @@ const Nuevo = () => {
                 required
                 onChange={(e) => {
                   let tipoSeleccionado = tipos.find(
-                    (tipo) => tipo.id == e.target.value
+                    (tipo) => String(tipo.id) === e.target.value
                   );
                   if (tipoSeleccionado) {
                     setTipo(tipoSeleccionado?.id);
@@ -182,7 +185,7 @@ const Nuevo = () => {
               <select
                 className="form-control"
                 id="destinatario"
-                onChange={(e) => setDestinatario(e.target.value)}
+                onChange={(e) => setDestinatario(Number(e.target.value))}
               >
                 <option value="" hidden>
                   Destinatario
@@ -262,7 +265,7 @@ const Nuevo = () => {
           .pdf,application/pdf,
           .doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                 onChange={(e) => {
-                  setAdjuntos(Array.from(e.target.files).slice(0, 5));
+                  setAdjuntos(Array.from(e.target.files ?? []).slice(0, 5));
                 }}
               />
               <label

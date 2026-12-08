@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, type ChangeEvent, type FormEvent } from "react";
 import { useNavigate, Link, useParams } from "react-router";
 import axios from "axios";
 import Swal from "sweetalert2";
@@ -38,7 +38,7 @@ function Login() {
     try {
       const token = localStorage.getItem("authToken");
       const resultado = await axios.get(
-        `http://localhost:8080/api/usuario-empresa/usuarios/${id}`,
+        `${import.meta.env.VITE_API_URL}/usuario-empresa/usuarios/${id}`,
         {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -53,7 +53,7 @@ function Login() {
     }
   };
 
-  const onInputChange = (e) => {
+  const onInputChange = (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
     setEmpleado((prevState) => ({
       ...prevState,
@@ -88,7 +88,7 @@ function Login() {
       Swal.fire({
         icon: "error",
         title: "Error",
-        text: "Hubo un error al editar el usuario",
+        text: mensajeDeError(error),
       });
     }
   };

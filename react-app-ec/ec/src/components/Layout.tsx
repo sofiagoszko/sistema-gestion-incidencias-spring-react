@@ -1,11 +1,11 @@
-import React from "react";
-import { useAuth } from "../utils/AuthContext.jsx";
+import type { ReactNode } from "react";
+import { useAuth } from "../utils/AuthContext";
 import { useLocation, NavLink } from "react-router";
 import "./Layout.css";
 import imagenPerfil from "../SERGI_fondo_blanco.jpeg";
 import { ToastContainer } from 'react-toastify';
 
-function Layout({ children }) {
+function Layout({ children }: { children: ReactNode }) {
   return (
     <>
       <header className="layout__header mx-4 my-3 gap-3">

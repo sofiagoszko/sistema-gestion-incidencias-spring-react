@@ -1,29 +1,41 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import Layout from "../../components/Layout.js";
 import "./MisAsignaciones.css";
 import axios from "axios";
 import { Requerimiento } from "../../types/Requerimiento.js";
+import { TipoRequerimiento } from "../../types/TipoRequerimiento";
+import { Categoria } from "../../types/Categoria";
+import { Usuario } from "../../types/Usuario";
 import ColoresEstado from "../../utils/ColoresEstado";
 import ModalDetalleRequerimiento from "../../components/ModalDetalleRequerimiento.js";
+
+interface Filtros {
+  categoriaTipo: string;
+  estado: string;
+  tipoRequerimiento: string;
+  usuarioDestinatario: string;
+  fechaDesde: string;
+  fechaHasta: string;
+}
 
 const ExplorarSolicitudes = () => {
   const authToken = localStorage.getItem("authToken");
   const [reqSeleccionado, setReqSeleccionado] = useState<
     Requerimiento | undefined
   >(undefined);
-  const [tipos, setTipos] = useState([]);
-  const [usuarios, setUsuarios] = useState([]);
+  const [tipos, setTipos] = useState<TipoRequerimiento[]>([]);
+  const [usuarios, setUsuarios] = useState<Usuario[]>([]);
   const [fechaDesde, setFechaDesde] = useState("");
   const [fechaHasta, setFechaHasta] = useState("");
-  const [categoriasSeleccionables, setCategoriasSeleccionables] = useState([]);
-  const manejadorFiltros = (tipo, valor) => {
+  const [categoriasSeleccionables, setCategoriasSeleccionables] = useState<Categoria[]>([]);
+  const manejadorFiltros = (tipo: keyof Filtros, valor: string) => {
     setFiltros((prevFiltros) => ({
       ...prevFiltros,
       [tipo]: valor,
     }));
     setPaginaActual(1);
   };
-  const [filtros, setFiltros] = useState({
+  const [filtros, setFiltros] = useState<Filtros>({
     categoriaTipo: "",
     estado: "",
     tipoRequerimiento: "",
@@ -47,11 +59,6 @@ const ExplorarSolicitudes = () => {
 
   const [mostrarModal, setMostrarModal] = useState(false);
   const [requerimientos, setRequerimientos] = useState<Requerimiento[]>([]);
-  const [usuariosDestinatarios, setUsuariosDestinatarios] = useState<{
-    [key: number]: UsuarioDestinatario;
-  }>({});
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [paginaActual, setPaginaActual] = useState(1);
   const [itemsPorPagina] = useState(5);
 
@@ -90,7 +97,7 @@ const ExplorarSolicitudes = () => {
 
   const requerimientosFiltrados = requerimientos.filter((req) => {
     const categoriaSeleccionada = categoriasSeleccionables.find(
-      (catSel) => filtros.categoriaTipo == catSel.id
+      (catSel) => filtros.categoriaTipo === String(catSel.id)
     );
 
     const filtroCategoria =
@@ -102,11 +109,11 @@ const ExplorarSolicitudes = () => {
 
     const filtroTipo =
       filtros.tipoRequerimiento === "" ||
-      req.tipoRequerimiento.id == filtros.tipoRequerimiento;
+      String(req.tipoRequerimiento.id) === filtros.tipoRequerimiento;
 
     const filtroUsuario =
       filtros.usuarioDestinatario === "" ||
-      req.usuarioDestinatario.id == filtros.usuarioDestinatario;
+      String(req.usuarioDestinatario.id) === filtros.usuarioDestinatario;
 
     const filtroDesde =
       !filtros.fechaDesde ||
@@ -124,12 +131,8 @@ const ExplorarSolicitudes = () => {
       filtroDesde &&
       filtroHasta
     );
-  }).sort((a, b) => new Date(b.fechaHora) - new Date(a.fechaHora));
-  
-  const showModal = (requerimiento: Requerimiento) => {
-    setReqSeleccionado(requerimiento);
-    setMostrarModal(true);
-  };
+  }).sort((a, b) => new Date(b.fechaHora).getTime() - new Date(a.fechaHora).getTime());
+
   const closeModal = () => {
     setReqSeleccionado(undefined);
     setMostrarModal(false);
@@ -167,7 +170,7 @@ const ExplorarSolicitudes = () => {
                 value={filtros.tipoRequerimiento}
                 onChange={(e) => {
                   let tipoSeleccionado = tipos.find(
-                    (tipo) => tipo.id == e.target.value
+                    (tipo) => String(tipo.id) === e.target.value
                   );
                   if (tipoSeleccionado) {
                     manejadorFiltros("tipoRequerimiento", e.target.value);
@@ -305,7 +308,7 @@ const ExplorarSolicitudes = () => {
                     {req.estado}
                   </td>
                   <td scope="col" className="align-middle">
-                    <span className={ColoresEstado[req.prioridad!]}>
+                    <span className={ColoresEstado[req.prioridad as keyof typeof ColoresEstado]}>
                       {req.prioridad}
                     </span>
                   </td>

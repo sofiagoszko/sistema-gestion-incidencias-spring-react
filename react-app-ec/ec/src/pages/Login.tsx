@@ -1,4 +1,4 @@
-﻿import { useState } from "react";
+﻿import { useState, type FormEvent } from "react";
 import { useNavigate, Link } from "react-router";
 import "./Login.css";
 import { jwtDecode } from "jwt-decode";
@@ -15,7 +15,7 @@ function Login() {
   const navigate = useNavigate();
 
   // Maneja el envío del formulario
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     //setShowAlert(true);
     // navigate("/home");

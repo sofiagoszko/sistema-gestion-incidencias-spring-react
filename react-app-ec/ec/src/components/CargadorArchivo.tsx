@@ -1,15 +1,13 @@
-import React, { useState } from 'react';
-import './CargadorArchivo.css'; // Archivo CSS para los estilos
+import { useState, type ChangeEvent, type DragEvent } from 'react';
+import './CargadorArchivo.css';
 
-function CargadorDeArchivos({ onChange }) {
-    const [archivo, setArchivo] = useState(null);
-    const [preview, setPreview] = useState(null);
+function CargadorDeArchivos({ onChange }: { onChange: (file: File | null) => void }) {
+    const [preview, setPreview] = useState<string | null>(null);
     const [arrastrando, setArrastrando] = useState(false);
 
-    const manejarCambioArchivo = (e) => {
-        const file = e.target.files[0];
+    const manejarCambioArchivo = (e: ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
         if (file) {
-            setArchivo(file); // Almacena el archivo en el estado local
             setPreview(URL.createObjectURL(file)); // Crear una URL para la vista previa
             onChange((file)); // Devuelve el archivo al manejador
         }
@@ -17,32 +15,30 @@ function CargadorDeArchivos({ onChange }) {
 
 
     // Funciones para manejar el arrastre
-    const manejarArrastrarSobre = (e) => {
+    const manejarArrastrarSobre = (e: DragEvent<HTMLLabelElement>) => {
         e.preventDefault();
         e.stopPropagation();
         setArrastrando(true);
     };
 
-    const manejarSoltar = (e) => {
+    const manejarSoltar = (e: DragEvent<HTMLLabelElement>) => {
         e.preventDefault();
         e.stopPropagation();
         setArrastrando(false);
         const file = e.dataTransfer.files[0]; // Obtener archivo desde dataTransfer
         if (file) {
-            setArchivo(file);
             setPreview(URL.createObjectURL(file));
             onChange(file);
         }
     };
 
-    const manejarArrastrarSalir = (e) => {
+    const manejarArrastrarSalir = (e: DragEvent<HTMLLabelElement>) => {
         e.preventDefault();
         e.stopPropagation();
         setArrastrando(false);
     };
 
     const eliminarImagen = () => {
-        setArchivo(null);
         setPreview(null);
         onChange(null);
     };
@@ -87,7 +83,7 @@ function CargadorDeArchivos({ onChange }) {
                             </svg>
                         </div>
                         <div className="text">
-                            <span>{arrastrando ? 'Suelta la imagen aquí' : 'Haz clic o arrastra una imagen'}</span>
+                            <span>{arrastrando ? 'Suelta la imagen aquï¿½' : 'Haz clic o arrastra una imagen'}</span>
                         </div>
                     </>
                 )}

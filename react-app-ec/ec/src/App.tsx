@@ -1,4 +1,3 @@
-import React from "react";
 import { BrowserRouter as Router, Routes, Route } from "react-router";
 import Home from "./pages/Home";
 import EditarUsuario from "./pages/EditarUsuario.js";
@@ -10,10 +9,9 @@ import MisAsignaciones from "./pages/Requerimiento/MisAsignaciones";
 import MisSolicitudes from "./pages/Requerimiento/MisSolicitudes";
 import Solicitudes from "./pages/Requerimiento/Solicitudes";
 import EditarRequerimiento from "./pages/Requerimiento/EditarRequerimiento.js";
-import { AuthProvider } from "./utils/AuthContext.jsx";
+import { AuthProvider } from "./utils/AuthContext";
 function App() {
   return (
-    
       <Router>
         <AuthProvider>
         <Routes>

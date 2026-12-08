@@ -1,17 +1,26 @@
-import React, { useState, useEffect } from "react";
-import { useAuth } from "../../utils/AuthContext.jsx";
-import { useNavigate, Link } from "react-router";
+import { useState, useEffect } from "react";
+import { useNavigate } from "react-router";
 import Layout from "../../components/Layout.js";
 import "./MisAsignaciones.css";
 import { Requerimiento } from "../../types/Requerimiento.js";
+import { TipoRequerimiento } from "../../types/TipoRequerimiento";
+import { Categoria } from "../../types/Categoria";
+import { Usuario } from "../../types/Usuario";
 import axios from "axios";
 import ModalDetalleRequerimiento from "../../components/ModalDetalleRequerimiento.js";
 import ColoresEstado from "../../utils/ColoresEstado";
 
+interface Filtros {
+  categoriaTipo: string;
+  estado: string;
+  tipoRequerimiento: string;
+  usuarioDestinatario: string;
+}
+
 const MisSolicitudes = () => {
 
   const navigate = useNavigate();
-  const irAEditarRequerimiento = (id) => {
+  const irAEditarRequerimiento = (id: number) => {
     navigate(`/requerimiento/editar/${id}`, { state: { from: "/requerimiento/mis-solicitudes" } });
   };
   const authToken = localStorage.getItem("authToken") || "";
@@ -19,18 +28,18 @@ const MisSolicitudes = () => {
   const [reqSeleccionado, setReqSeleccionado] = useState<
     Requerimiento | undefined
   >(undefined);
-  const [tipos, setTipos] = useState([]);
-  const [usuarios, setUsuarios] = useState([]);
-  const [categoriasSeleccionables, setCategoriasSeleccionables] = useState([]);
+  const [tipos, setTipos] = useState<TipoRequerimiento[]>([]);
+  const [usuarios, setUsuarios] = useState<Usuario[]>([]);
+  const [categoriasSeleccionables, setCategoriasSeleccionables] = useState<Categoria[]>([]);
   const [mostrarModal, setMostrarModal] = useState(false);
-  const manejadorFiltros = (tipo, valor) => {
+  const manejadorFiltros = (tipo: keyof Filtros, valor: string) => {
     setFiltros((prevFiltros) => ({
       ...prevFiltros,
       [tipo]: valor,
     }));
     setPaginaActual(1);
   };
-  const [filtros, setFiltros] = useState({
+  const [filtros, setFiltros] = useState<Filtros>({
     categoriaTipo: "",
     estado: "",
     tipoRequerimiento: "",
@@ -88,7 +97,7 @@ const MisSolicitudes = () => {
 
   const requerimientosFiltrados = requerimientos.filter((req) => {
     const categoriaSeleccionada = categoriasSeleccionables.find(
-      (catSel) => filtros.categoriaTipo == catSel.id
+      (catSel) => filtros.categoriaTipo === String(catSel.id)
     );
 
     const filtroCategoria =
@@ -100,14 +109,14 @@ const MisSolicitudes = () => {
 
     const filtroTipo =
       filtros.tipoRequerimiento === "" ||
-      req.tipoRequerimiento.id == filtros.tipoRequerimiento;
+      String(req.tipoRequerimiento.id) === filtros.tipoRequerimiento;
 
     const filtroUsuario =
       filtros.usuarioDestinatario === "" ||
-      req.usuarioDestinatario.id == filtros.usuarioDestinatario;
+      String(req.usuarioDestinatario.id) === filtros.usuarioDestinatario;
 
     return filtroCategoria && filtroEstado && filtroTipo && filtroUsuario;
-  }).sort((a, b) => new Date(b.fechaHora) - new Date(a.fechaHora)); 
+  }).sort((a, b) => new Date(b.fechaHora).getTime() - new Date(a.fechaHora).getTime());
 
   
   const showModal = (requerimiento: Requerimiento) => {
@@ -148,7 +157,7 @@ const MisSolicitudes = () => {
               value={filtros.tipoRequerimiento}
               onChange={(e) => {
                 let tipoSeleccionado = tipos.find(
-                  (tipo) => tipo.id == e.target.value
+                  (tipo) => String(tipo.id) === e.target.value
                 );
                 if (tipoSeleccionado) {
                   manejadorFiltros("tipoRequerimiento", e.target.value);
@@ -272,7 +281,7 @@ const MisSolicitudes = () => {
                     </div>
                   </td>
                   <td scope="col" className="align-middle">
-                    <span className={ColoresEstado[req.prioridad!]}>
+                    <span className={ColoresEstado[req.prioridad as keyof typeof ColoresEstado]}>
                       {req.prioridad}
                     </span>
                   </td>

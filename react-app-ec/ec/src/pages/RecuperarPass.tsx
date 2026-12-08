@@ -17,7 +17,7 @@ function recuperacion() {
     setShowAlert(false);
     //navigate('/')
 
-    const url = `http://localhost:8080/api/usuario-empresa/usuarios/email/${email}`
+    const url = `${import.meta.env.VITE_API_URL}/usuario-empresa/usuarios/email/${encodeURIComponent(email)}`
     console.log("URL: ", url)
     try {
         const response = await fetch(url, {
@@ -46,7 +46,7 @@ function recuperacion() {
         }
     } catch (error) {
       console.error("Error en la recuperación de contraseña:", error);
-      setAlertMessage(`Error: ${error.message}`);
+      setAlertMessage(`Error: ${error instanceof Error ? error.message : String(error)}`);
       setAlertType("danger");
       setShowAlert(true);
       console.error(error); 

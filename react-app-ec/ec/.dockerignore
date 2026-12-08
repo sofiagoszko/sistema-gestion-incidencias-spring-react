@@ -2,3 +2,7 @@ node_modules
 dist
 Dockerfile
 .dockerignore
+.env
+.env.*
+*.tsbuildinfo
+*.log

@@ -1,32 +1,23 @@
-# 1. Usa una imagen base de Node.js
-FROM node:24-alpine
+FROM node:24-alpine AS build
 
-# 2. Establece el directorio de trabajo en el contenedor
 WORKDIR /app
 
-# 3. Copia los archivos del proyecto al contenedor
 COPY package.json package-lock.json ./
-COPY . .
-
-# 4. Instala las dependencias del proyecto (exactas del lockfile)
 RUN npm ci
 
-# 5. Construye la aplicación (incluye la compilación de TypeScript y el build de Vite)
-# RUN npm run build
+COPY . .
 
-# 6. Expone el puerto en el que correrá la aplicación
+ARG VITE_API_URL
+
+RUN test -n "$VITE_API_URL" || { echo "Falta --build-arg VITE_API_URL (ej: http://localhost:8080/api)" >&2; exit 1; } \
+ && API_ORIGIN=$(node -e "console.log(new URL(process.env.VITE_API_URL).origin)") \
+ && sed "s#__API_ORIGIN__#${API_ORIGIN}#g" nginx.conf > /tmp/default.conf
+
+RUN npm run build
+
+FROM nginxinc/nginx-unprivileged:1.30-alpine
+
+COPY --from=build /tmp/default.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /app/dist /usr/share/nginx/html
+
 EXPOSE 4173
-
-# 7. Instala un servidor estático para servir la aplicación
-# RUN npm install -g serve
-
-# 8. Comando para correr la aplicación con 'serve'
-# CMD ["serve", "-s", "dist"]
-CMD ["npm", "run", "dev"]
-
-# docker rmi [id de la imagen]
-# docker build -t [nombre de la imagen] . construir una imagen basada en un DockerFile 
-# docker run -p [puerto local]:[puerto contenedor] --name [nombre del contenedir] [nombre de la imagen]
-# docker run -it -p [puerto local]:[puerto interno del contenedor] [nombre de la imagen] /bin/sh correr la imagen del proyecto en modo interactivo
-# docker ps -a listar todos los contenedores activos
-# docker rm -f $(docker ps -a -q) eliminar todos los contenedores

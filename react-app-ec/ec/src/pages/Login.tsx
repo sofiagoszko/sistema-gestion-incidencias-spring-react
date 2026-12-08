@@ -1,5 +1,5 @@
 ﻿import { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, Link } from "react-router";
 import "./Login.css";
 import { jwtDecode } from "jwt-decode";
 import { Eye, EyeOff } from "lucide-react";

@@ -1,15 +1,23 @@
 import { useState, useEffect } from "react";
-import { useNavigate, Link, useParams, useLocation } from "react-router-dom";
+import { useNavigate, Link, useParams, useLocation } from "react-router";
 import axios from "axios";
 import Swal from "sweetalert2";
 
 //import "./Registro.css";
 
+const ORIGENES_PERMITIDOS = [
+  "/home",
+  "/requerimiento/mis-asignaciones",
+  "/requerimiento/mis-solicitudes",
+  "/requerimiento/solicitudes",
+];
+
 function EditarRequerimiento() {
   const location = useLocation();
   const navigate = useNavigate();
   const { id } = useParams();
-  const origen = location.state?.from || "/home";
+  const from = location.state?.from;
+  const origen = ORIGENES_PERMITIDOS.includes(from) ? from : "/home";
 
   const[usuarios, setUsuarios] = useState([]);
   const [requerimiento, setRequerimiento] = useState({

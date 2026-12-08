@@ -1,5 +1,5 @@
 import React from "react";
-import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
+import { BrowserRouter as Router, Routes, Route } from "react-router";
 import Home from "./pages/Home";
 import EditarUsuario from "./pages/EditarUsuario.js";
 import Login from "./pages/Login";

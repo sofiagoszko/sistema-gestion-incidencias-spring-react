@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useAuth } from "../../utils/AuthContext.jsx";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, Link } from "react-router";
 import Layout from "../../components/Layout.js";
 import "./MisAsignaciones.css";
 import { Requerimiento } from "../../types/Requerimiento.js";

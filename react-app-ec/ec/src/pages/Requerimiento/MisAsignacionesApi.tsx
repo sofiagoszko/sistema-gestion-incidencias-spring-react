@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useAuth } from "../../utils/AuthContext.jsx";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, Link } from "react-router";
 import Layout from "../../components/Layout";
 import "./MisAsignaciones.css"; // Importa los estilos CSS
 import { tablePaginationClasses } from "@mui/material";

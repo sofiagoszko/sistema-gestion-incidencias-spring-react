@@ -1,5 +1,5 @@
 ﻿import { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, Link } from "react-router";
 import "./RecuperarPass.css";
 import Swal from "sweetalert2";
 //import getBaseUrl from "../utils/getBaseUrl";

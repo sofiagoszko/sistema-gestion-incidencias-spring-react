@@ -1,5 +1,5 @@
 # 1. Usa una imagen base de Node.js
-FROM node:18-alpine
+FROM node:24-alpine
 
 # 2. Establece el directorio de trabajo en el contenedor
 WORKDIR /app
@@ -8,8 +8,8 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 COPY . .
 
-# 4. Instala las dependencias del proyecto
-RUN npm install
+# 4. Instala las dependencias del proyecto (exactas del lockfile)
+RUN npm ci
 
 # 5. Construye la aplicación (incluye la compilación de TypeScript y el build de Vite)
 # RUN npm run build

@@ -1,7 +1,6 @@
 import React from "react";
 import { useAuth } from "../utils/AuthContext.jsx";
-import { useLocation } from "react-router";
-import { NavLink } from "react-router-dom";
+import { useLocation, NavLink } from "react-router";
 import "./Layout.css";
 import imagenPerfil from "../SERGI_fondo_blanco.jpeg";
 import { ToastContainer } from 'react-toastify';

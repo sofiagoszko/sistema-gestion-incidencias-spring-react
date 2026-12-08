@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate, Link, useParams } from "react-router-dom";
+import { useNavigate, Link, useParams } from "react-router";
 import axios from "axios";
 import Swal from "sweetalert2";
 import "./Registro.css";

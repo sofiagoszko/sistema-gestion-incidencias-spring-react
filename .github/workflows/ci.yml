@@ -1,0 +1,148 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  backend:
+    name: backend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: springboot-api-sgri
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: springboot-api-sgri/pom.xml
+      - name: Tests unitarios y empaquetado
+        run: sh ./mvnw -B -ntp verify
+
+  backend-integracion:
+    name: backend-integracion
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+          MYSQL_DATABASE: sgri_test
+          MYSQL_USER: sgri
+          MYSQL_PASSWORD: sgri-ci-descartable
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=30
+    defaults:
+      run:
+        working-directory: springboot-api-sgri
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: springboot-api-sgri/pom.xml
+      - name: Generar un secreto JWT descartable
+        run: |
+          secreto="$(openssl rand -base64 48)"
+          echo "::add-mask::$secreto"
+          echo "JWT_SECRET=$secreto" >> "$GITHUB_ENV"
+      - name: Tests de integración
+        env:
+          DB_URL: jdbc:mysql://127.0.0.1:3306/sgri_test
+          DB_USER: sgri
+          DB_PASSWORD: sgri-ci-descartable
+          RUTA_ADJUNTOS_REQUERIMIENTOS: ${{ runner.temp }}/uploads/requerimientos
+          RUTA_ADJUNTOS_COMENTARIOS: ${{ runner.temp }}/uploads/comentarios
+          RUTA_FOTOS_PERFIL: ${{ runner.temp }}/uploads/fotos
+        run: sh ./mvnw -B -ntp -Pintegracion test
+      - name: Verificar que se ejecutaron tests de integración
+        run: |
+          ejecutados=$(grep -ho 'tests="[0-9]*"' target/surefire-reports/TEST-*.xml | awk -F'"' '{ total += $2 } END { print total + 0 }')
+          echo "Tests de integración ejecutados: $ejecutados"
+          test "$ejecutados" -gt 0
+
+  frontend:
+    name: frontend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: react-app-ec/ec
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: react-app-ec/ec/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - run: npm audit --audit-level=high
+
+  docker:
+    name: docker (${{ matrix.imagen }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - imagen: api
+            contexto: springboot-api-sgri
+            build_arg: ""
+          - imagen: web
+            contexto: react-app-ec/ec
+            build_arg: VITE_API_URL=http://localhost:8080/api
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Construir la imagen
+        env:
+          IMAGEN: sgri-${{ matrix.imagen }}
+          CONTEXTO: ${{ matrix.contexto }}
+          BUILD_ARG: ${{ matrix.build_arg }}
+        run: docker build ${BUILD_ARG:+--build-arg "$BUILD_ARG"} -t "$IMAGEN:ci" "$CONTEXTO"
+
+  ci-requerido:
+    name: ci-requerido
+    if: always()
+    needs: [backend, backend-integracion, frontend, docker]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Verificar el resultado de todos los jobs
+        env:
+          RESULTADOS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTADOS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$RESULTADOS" | jq -e 'all(.[]; .result == "success")' > /dev/null

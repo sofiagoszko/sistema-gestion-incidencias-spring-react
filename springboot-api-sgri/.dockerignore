@@ -1,0 +1,12 @@
+target/
+uploads/
+.github/
+.idea/
+.vscode/
+*.iml
+HELP.md
+Dockerfile
+.dockerignore
+.env
+.env.*
+src/main/resources/application-local.properties

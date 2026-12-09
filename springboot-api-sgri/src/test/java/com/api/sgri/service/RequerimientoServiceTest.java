@@ -4,27 +4,41 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.mock.web.MockMultipartFile;
 
 import com.api.sgri.config.Constantes;
 import com.api.sgri.dto.RequerimientoActualizarRequest;
+import com.api.sgri.dto.FiltroRequerimientos;
+import com.api.sgri.dto.PaginaDTO;
 import com.api.sgri.dto.RequerimientoCrearRequest;
+import com.api.sgri.dto.RequerimientoDTO2;
 import com.api.sgri.exception.BadRequestException;
 import com.api.sgri.exception.ForbiddenException;
 import com.api.sgri.mapper.RequerimientoMapper;
+import com.api.sgri.mapper.RequerimientoMapper2;
 import com.api.sgri.model.Requerimiento;
 import com.api.sgri.model.TipoRequerimiento;
 import com.api.sgri.model.UsuarioEmpresa;
@@ -33,6 +47,11 @@ import com.api.sgri.repository.RequerimientoRepository;
 import com.api.sgri.repository.TipoRequerimientoRepository;
 import com.api.sgri.repository.UsuarioEmpresaRepository;
 import com.api.sgri.security.UsuarioActual;
+
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Path;
+import jakarta.persistence.criteria.Root;
 
 @ExtendWith(MockitoExtension.class)
 class RequerimientoServiceTest {
@@ -56,6 +75,9 @@ class RequerimientoServiceTest {
 
     @Mock
     private RequerimientoMapper requerimientoMapper;
+
+    @Mock
+    private RequerimientoMapper2 requerimientoMapper2;
 
     @Mock
     private ArchivoAdjuntoService archivoAdjuntoService;
@@ -237,5 +259,117 @@ class RequerimientoServiceTest {
         assertThatThrownBy(() -> requerimientoService.eliminarArchivoAdjunto(50L, 7L))
                 .isInstanceOf(ForbiddenException.class);
         verify(archivoAdjuntoService, never()).eliminar(any());
+    }
+
+    private static final FiltroRequerimientos SIN_FILTROS = new FiltroRequerimientos(null, null, null, null, null, null, null);
+
+    @SuppressWarnings("unchecked")
+    private ArgumentCaptor<Specification<Requerimiento>> capturarBusqueda(ArgumentCaptor<Pageable> pagina) {
+        ArgumentCaptor<Specification<Requerimiento>> especificacion = ArgumentCaptor.forClass(Specification.class);
+        verify(requerimientoRepository).findAll(especificacion.capture(), pagina.capture());
+        return especificacion;
+    }
+
+    @SuppressWarnings("unchecked")
+    private void devolverPaginaCon(Requerimiento... requerimientos) {
+        when(requerimientoRepository.findAll(any(Specification.class), any(Pageable.class)))
+                .thenAnswer(invocacion -> new PageImpl<>(List.of(requerimientos), invocacion.getArgument(1), requerimientos.length));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void noPermiteOrdenarPorCamposFueraDeLaWhitelist() {
+        assertThatThrownBy(() -> requerimientoService.buscarRequerimientos(SIN_FILTROS,
+                PageRequest.of(0, 5, Sort.by("usuarioEmisor.password"))))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage(RequerimientoService.ORDEN_NO_PERMITIDO);
+        verify(requerimientoRepository, never()).findAll(any(Specification.class), any(Pageable.class));
+    }
+
+    @Test
+    void sinOrdenPideLosMasRecientesPrimeroYDevuelveLaPaginaMapeada() throws Exception {
+        Requerimiento requerimiento = requerimientoExistente();
+        RequerimientoDTO2 dto = new RequerimientoDTO2();
+        devolverPaginaCon(requerimiento);
+        when(requerimientoMapper2.toDTO(requerimiento)).thenReturn(dto);
+
+        PaginaDTO<RequerimientoDTO2> pagina = requerimientoService.buscarRequerimientos(SIN_FILTROS, PageRequest.of(2, 5));
+
+        ArgumentCaptor<Pageable> pedido = ArgumentCaptor.forClass(Pageable.class);
+        capturarBusqueda(pedido);
+        assertThat(pedido.getValue().getPageNumber()).isEqualTo(2);
+        assertThat(pedido.getValue().getPageSize()).isEqualTo(5);
+        assertThat(pedido.getValue().getSort()).isEqualTo(Sort.by(Sort.Direction.DESC, "fechaHora", "id"));
+        assertThat(pagina.contenido()).containsExactly(dto);
+        assertThat(pagina.pagina()).isEqualTo(2);
+        assertThat(pagina.tamanio()).isEqualTo(5);
+        assertThat(pagina.totalElementos()).isEqualTo(11);
+        assertThat(pagina.totalPaginas()).isEqualTo(3);
+    }
+
+    @Test
+    void respetaUnOrdenPermitidoYDesempataPorId() throws Exception {
+        devolverPaginaCon();
+
+        requerimientoService.buscarRequerimientos(SIN_FILTROS, PageRequest.of(0, 5, Sort.by(Sort.Direction.ASC, "prioridad")));
+
+        ArgumentCaptor<Pageable> pedido = ArgumentCaptor.forClass(Pageable.class);
+        capturarBusqueda(pedido);
+        assertThat(pedido.getValue().getSort())
+                .isEqualTo(Sort.by(Sort.Order.asc("prioridad"), Sort.Order.desc("id")));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void rechazaUnRangoDeFechasInvertido() {
+        Instant instante = Instant.parse("2026-12-08T03:00:00Z");
+
+        assertThatThrownBy(() -> requerimientoService.buscarRequerimientos(
+                new FiltroRequerimientos(null, null, null, null, null, instante, instante), PageRequest.of(0, 5)))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage(RequerimientoService.RANGO_INVALIDO);
+        verify(requerimientoRepository, never()).findAll(any(Specification.class), any(Pageable.class));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void sinFiltrosNoAgregaNingunaCondicion() throws Exception {
+        devolverPaginaCon();
+
+        requerimientoService.buscarRequerimientos(SIN_FILTROS, PageRequest.of(0, 5));
+
+        CriteriaBuilder cb = mock(CriteriaBuilder.class);
+        Root<Requerimiento> root = mock(Root.class);
+        assertThat(capturarBusqueda(ArgumentCaptor.forClass(Pageable.class)).getValue()
+                .toPredicate(root, mock(CriteriaQuery.class), cb)).isNull();
+        verifyNoInteractions(cb, root);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void traduceCadaFiltroAUnaCondicionParametrizada() throws Exception {
+        devolverPaginaCon();
+        FiltroRequerimientos filtro = new FiltroRequerimientos(Constantes.ESTADO_ABIERTO, ID_TIPO, "Hardware", ID_EMISOR,
+                ID_DESTINATARIO, Instant.parse("2026-12-08T03:00:00Z"), Instant.parse("2026-12-09T03:00:00Z"));
+
+        requerimientoService.buscarRequerimientos(filtro, PageRequest.of(0, 5));
+
+        CriteriaBuilder cb = mock(CriteriaBuilder.class);
+        Root<Requerimiento> root = mock(Root.class);
+        Path<Object> ruta = mock(Path.class);
+        doReturn(ruta).when(root).get(anyString());
+        doReturn(ruta).when(ruta).get(anyString());
+        capturarBusqueda(ArgumentCaptor.forClass(Pageable.class)).getValue().toPredicate(root, mock(CriteriaQuery.class), cb);
+
+        verify(cb).equal(ruta, Constantes.ESTADO_ABIERTO);
+        verify(cb).equal(ruta, ID_TIPO);
+        verify(cb).equal(ruta, "Hardware");
+        verify(cb).equal(ruta, ID_EMISOR);
+        verify(cb).equal(ruta, ID_DESTINATARIO);
+        verify(root).get("tipoRequerimiento");
+        verify(root).get("usuarioEmisor");
+        verify(root).get("usuarioDestinatario");
+        verify(cb).greaterThanOrEqualTo((Path<String>) (Path<?>) ruta, "2026-12-08T03:00:00");
+        verify(cb).lessThan((Path<String>) (Path<?>) ruta, "2026-12-09T03:00:00");
     }
 }

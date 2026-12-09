@@ -1,17 +1,14 @@
 package com.api.sgri.repository;
 
-import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
 import com.api.sgri.model.Requerimiento;
 
-public interface RequerimientoRepository extends JpaRepository<Requerimiento, Long> {
+public interface RequerimientoRepository extends JpaRepository<Requerimiento, Long>, JpaSpecificationExecutor<Requerimiento> {
     Optional<Requerimiento> findById(Long requerimientoId);
-
-    List<Requerimiento> findByUsuarioDestinatario_Id(Long usuarioDestinatario);
-    List<Requerimiento> findByUsuarioEmisor_Id(Long usuarioDestinatario);
 
     boolean existsByCodigo(String codigo);
 }

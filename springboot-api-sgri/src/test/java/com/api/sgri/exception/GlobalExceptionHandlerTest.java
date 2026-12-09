@@ -97,6 +97,20 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void unParametroConTipoInvalidoNoExponeElErrorDeConversion() throws Exception {
+        BeanPropertyBindingResult resultado = new BeanPropertyBindingResult(new Object(), "filtro");
+        resultado.addError(new FieldError("filtro", "tipo", "abc", true, new String[] { "typeMismatch" }, null,
+                "Failed to convert property value of type 'java.lang.String' to required type 'java.lang.Long'"));
+        MethodParameter parametro = new MethodParameter(Object.class.getMethod("equals", Object.class), 0);
+
+        ResponseEntity<Object> respuesta = handler.handleException(
+                new MethodArgumentNotValidException(parametro, resultado), request);
+
+        assertThat(respuesta.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(cuerpo(respuesta).getUserFriendlyMessage()).isEqualTo("El valor de 'tipo' no es válido");
+    }
+
+    @Test
     void unJsonMalformadoDevuelve400ConElFormatoDelProyecto() throws Exception {
         ResponseEntity<Object> respuesta = handler.handleException(
                 new HttpMessageNotReadableException(DETALLE_INTERNO, new MockHttpInputMessage(new byte[0])), request);

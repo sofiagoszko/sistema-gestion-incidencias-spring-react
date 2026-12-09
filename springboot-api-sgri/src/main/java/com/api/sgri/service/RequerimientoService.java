@@ -5,18 +5,26 @@ import static com.api.sgri.config.Constantes.ESTADO_ASIGNADO;
 
 import java.io.IOException;
 import java.security.SecureRandom;
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Collectors;
+import java.util.Set;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.api.sgri.config.AppProperties;
 import com.api.sgri.dto.ArchivoDescarga;
+import com.api.sgri.dto.FiltroRequerimientos;
+import com.api.sgri.dto.PaginaDTO;
 import com.api.sgri.dto.RequerimientoActualizarRequest;
 import com.api.sgri.dto.RequerimientoCrearRequest;
 import com.api.sgri.dto.RequerimientoDTO;
@@ -33,6 +41,7 @@ import com.api.sgri.model.TipoRequerimiento;
 import com.api.sgri.model.UsuarioEmpresa;
 import com.api.sgri.repository.CategoriaTipoRepository;
 import com.api.sgri.repository.RequerimientoRepository;
+import com.api.sgri.repository.RequerimientoSpecifications;
 import com.api.sgri.repository.TipoRequerimientoRepository;
 import com.api.sgri.repository.UsuarioEmpresaRepository;
 import com.api.sgri.security.UsuarioActual;
@@ -42,6 +51,11 @@ public class RequerimientoService {
 
     private static final long CODIGO_MINIMO = 1_000_000_000L;
     private static final long CODIGO_LIMITE = 10_000_000_000L;
+    private static final Set<String> CAMPOS_ORDENABLES = Set.of("fechaHora", "prioridad", "estado", "codigo");
+    private static final Sort ORDEN_POR_DEFECTO = Sort.by(Sort.Direction.DESC, "fechaHora");
+    private static final Sort DESEMPATE = Sort.by(Sort.Direction.DESC, "id");
+    static final String ORDEN_NO_PERMITIDO = "Solo se puede ordenar por fechaHora, prioridad, estado o codigo";
+    static final String RANGO_INVALIDO = "La fecha desde debe ser anterior a la fecha hasta";
 
     private final SecureRandom aleatorio = new SecureRandom();
 
@@ -105,45 +119,29 @@ public class RequerimientoService {
         return requerimientoRepository.save(requerimiento);
     }
 
-    public List<RequerimientoDTO2> obtenerRequerimientos2() {
-        return requerimientoRepository.findAll().stream()
-                .map(requerimientoMapper2::toDTO)
-                .collect(Collectors.toList());
-    }
+    @Transactional(readOnly = true)
+    public PaginaDTO<RequerimientoDTO2> buscarRequerimientos(FiltroRequerimientos filtro, Pageable pageable)
+            throws BadRequestException {
+        if (filtro.desde() != null && filtro.hasta() != null && !filtro.desde().isBefore(filtro.hasta())) {
+            throw new BadRequestException(RANGO_INVALIDO);
+        }
+        Pageable paginado = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), ordenValidado(pageable.getSort()));
 
-    public List<RequerimientoDTO> obtenerRequerimientos() {
-        return requerimientoRepository.findAll().stream()
-                .map(requerimientoMapper::toDTO)
-                .collect(Collectors.toList());
+        Specification<Requerimiento> especificacion = Specification.allOf(
+                RequerimientoSpecifications.conEstado(filtro.estado()),
+                RequerimientoSpecifications.conTipo(filtro.tipo()),
+                RequerimientoSpecifications.conCategoria(filtro.categoria()),
+                RequerimientoSpecifications.conEmisor(filtro.emisor()),
+                RequerimientoSpecifications.conDestinatario(filtro.destinatario()),
+                RequerimientoSpecifications.desde(fechaHoraServidor(filtro.desde())),
+                RequerimientoSpecifications.antesDe(fechaHoraServidor(filtro.hasta())));
+
+        return PaginaDTO.de(requerimientoRepository.findAll(especificacion, paginado).map(requerimientoMapper2::toDTO));
     }
 
     public Requerimiento obtenerRequerimientoPorId(Long id) throws NotFoundException {
         return requerimientoRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("Requerimiento no encontrado"));
-    }
-
-    public List<RequerimientoDTO> obtenerRequerimientosPorIdUsuario(Long id) {
-        return requerimientoRepository.findByUsuarioDestinatario_Id(id).stream()
-        .map(requerimientoMapper::toDTO)
-        .collect(Collectors.toList());
-    }
-
-    public List<RequerimientoDTO2> obtenerRequerimientosPorIdUsuario2(Long id) {
-        return requerimientoRepository.findByUsuarioDestinatario_Id(id).stream()
-                .map(requerimientoMapper2::toDTO)
-                .collect(Collectors.toList());
-    }
-
-    public List<RequerimientoDTO> obtenerRequerimientosPorIdUsuarioEmisor(Long id) {
-        return requerimientoRepository.findByUsuarioEmisor_Id(id).stream()
-        .map(requerimientoMapper::toDTO)
-        .collect(Collectors.toList());
-    }
-
-    public List<RequerimientoDTO2> obtenerRequerimientosPorIdUsuarioEmisor2(Long id) {
-        return requerimientoRepository.findByUsuarioEmisor_Id(id).stream()
-                .map(requerimientoMapper2::toDTO)
-                .collect(Collectors.toList());
     }
 
     public RequerimientoDTO actualizarRequerimiento(Long id, RequerimientoActualizarRequest request)
@@ -200,6 +198,22 @@ public class RequerimientoService {
         if (!esEmisor && !esDestinatario) {
             throw new ForbiddenException("Solo el emisor o el destinatario pueden modificar el requerimiento");
         }
+    }
+
+    private static Sort ordenValidado(Sort pedido) throws BadRequestException {
+        if (pedido.isUnsorted()) {
+            return ORDEN_POR_DEFECTO.and(DESEMPATE);
+        }
+        for (Sort.Order orden : pedido) {
+            if (!CAMPOS_ORDENABLES.contains(orden.getProperty())) {
+                throw new BadRequestException(ORDEN_NO_PERMITIDO);
+            }
+        }
+        return pedido.and(DESEMPATE);
+    }
+
+    private static String fechaHoraServidor(Instant instante) {
+        return instante == null ? null : FechaHoraServidor.formatear(LocalDateTime.ofInstant(instante, ZoneOffset.UTC));
     }
 
     private UsuarioEmpresa buscarDestinatario(Long usuarioDestinatarioId) throws BadRequestException {

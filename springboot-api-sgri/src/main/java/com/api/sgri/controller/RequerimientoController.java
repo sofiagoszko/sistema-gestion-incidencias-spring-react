@@ -6,12 +6,13 @@ import java.io.IOException;
 
 import com.api.sgri.dto.RequerimientoActualizarRequest;
 import com.api.sgri.dto.RequerimientoCrearRequest;
-import com.api.sgri.dto.RequerimientoDTO2;
+import com.api.sgri.dto.FiltroRequerimientos;
 import com.api.sgri.exception.BadRequestException;
 import com.api.sgri.exception.ForbiddenException;
 import com.api.sgri.exception.ListFullException;
 import com.api.sgri.mapper.RequerimientoMapper2;
 import org.springframework.core.io.Resource;
+import org.springframework.data.domain.Pageable;
 
 import jakarta.validation.Valid;
 
@@ -63,9 +64,9 @@ public class RequerimientoController {
 
 
     @GetMapping("/requerimientos")
-    public ResponseEntity<Object> getRequerimientos(@RequestParam(required = false) String param) {
-        List<RequerimientoDTO2> requerimientos = requerimientoService.obtenerRequerimientos2();
-        return responseFactory.ok("Requerimientos obtenidos con éxito", requerimientos);
+    public ResponseEntity<Object> getRequerimientos(@Valid FiltroRequerimientos filtro, Pageable pageable)
+            throws BadRequestException {
+        return responseFactory.ok("Requerimientos obtenidos con éxito", requerimientoService.buscarRequerimientos(filtro, pageable));
     }
 
     @GetMapping("/requerimientos/{id}")
@@ -74,18 +75,6 @@ public class RequerimientoController {
         return responseFactory.ok("Requerimiento obtenido con éxito", requerimientoMapper2.toDTO(requerimiento));
     }
 
-
-    @GetMapping("/requerimientos/usuario-destinatario/{id}")
-    public ResponseEntity<Object> getRequerimientoByUsuarioDestinatario(@PathVariable Long id) throws NotFoundException {
-        List<RequerimientoDTO2> requerimientos = requerimientoService.obtenerRequerimientosPorIdUsuario2(id);
-        return responseFactory.ok("Requerimientos obtenidos con éxito", requerimientos);
-    }
-
-    @GetMapping("/requerimientos/usuario-emisor/{id}")
-    public ResponseEntity<Object> getRequerimientoByUsuarioEmisor(@PathVariable Long id) throws NotFoundException {
-        List<RequerimientoDTO2> requerimientos = requerimientoService.obtenerRequerimientosPorIdUsuarioEmisor2(id);
-        return responseFactory.ok("Requerimientos obtenidos con éxito", requerimientos);
-    }
 
     @PutMapping("/requerimientos/{id}")
     public ResponseEntity<Object> updateRequerimiento(@PathVariable Long id, @Valid @RequestBody RequerimientoActualizarRequest request)

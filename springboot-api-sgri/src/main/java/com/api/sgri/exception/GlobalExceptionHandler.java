@@ -11,6 +11,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -113,9 +114,16 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static String primerMensaje(List<? extends MessageSourceResolvable> errores) {
         return errores.stream()
-                .map(MessageSourceResolvable::getDefaultMessage)
+                .map(GlobalExceptionHandler::mensajeDe)
                 .filter(Objects::nonNull)
                 .findFirst()
                 .orElse(DATOS_INVALIDOS);
+    }
+
+    private static String mensajeDe(MessageSourceResolvable error) {
+        if (error instanceof FieldError campo && campo.isBindingFailure()) {
+            return "El valor de '" + campo.getField() + "' no es válido";
+        }
+        return error.getDefaultMessage();
     }
 }

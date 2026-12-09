@@ -2,6 +2,7 @@ package com.api.sgri.dto;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.Instant;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -147,6 +148,23 @@ class RequestsValidationTest {
         request.setEstado("Abierto|Cerrado");
 
         assertThat(mensajes(request)).containsExactly("El estado no es válido");
+    }
+
+    @Test
+    void aceptaUnFiltroVacioOCompleto() {
+        assertThat(mensajes(new FiltroRequerimientos(null, null, null, null, null, null, null))).isEmpty();
+        assertThat(mensajes(new FiltroRequerimientos(Constantes.ESTADO_CERRADO, 1L, "Hardware", 2L, 3L,
+                Instant.parse("2026-12-08T03:00:00Z"), Instant.parse("2026-12-09T03:00:00Z")))).isEmpty();
+    }
+
+    @Test
+    void rechazaFiltrosConValoresInvalidos() {
+        assertThat(mensajes(new FiltroRequerimientos("Pendiente", null, null, null, null, null, null)))
+                .containsExactly("El estado no es válido");
+        assertThat(mensajes(new FiltroRequerimientos(null, 0L, null, -1L, null, null, null)))
+                .containsExactlyInAnyOrder("El tipo de requerimiento no es válido", "El emisor no es válido");
+        assertThat(mensajes(new FiltroRequerimientos(null, null, "x".repeat(Constantes.LONGITUD_MAXIMA_TEXTO + 1), null, null, null, null)))
+                .containsExactly(Constantes.MENSAJE_LONGITUD_MAXIMA);
     }
 
     @Test

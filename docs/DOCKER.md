@@ -2,7 +2,7 @@
 
 El sistema se distribuye en dos imágenes: `sgri-api`, la API de Spring Boot construida desde `springboot-api-sgri/Dockerfile`, y `sgri-web`, el front de React servido por nginx y construido desde `react-app-ec/ec/Dockerfile`. La base de datos no forma parte de ninguna imagen: en local se usa un contenedor `mysql:8.4` y en cada entorno, la base que ese entorno provea.
 
-El CI construye las dos imágenes en cada pull request para detectar a tiempo un Dockerfile roto. Las imágenes no se publican en ningún registro.
+El CI construye las dos imágenes en cada pull request para detectar a tiempo un Dockerfile roto, y el CD las construye para cada release como `sgri-api:X.Y.Z` y `sgri-web:X.Y.Z` (ver `docs/CD.md`). Las imágenes no se publican en ningún registro: para desplegar una versión, se reconstruye desde su tag.
 
 ## Construcción
 
@@ -17,6 +17,8 @@ docker build --build-arg VITE_API_URL=http://localhost:8080/api -t sgri-web reac
 ```
 
 La imagen de la API compila con la versión de Maven fijada en el wrapper (`sh ./mvnw`) y no ejecuta los tests, porque ya los ejecuta el CI. La imagen del front falla si falta `VITE_API_URL`.
+
+Para construir una versión publicada, hacer checkout de su tag (`git checkout X.Y.Z`) y usar la versión como tag de la imagen, por ejemplo `docker build -t sgri-api:1.0.0 springboot-api-sgri`.
 
 ## Ejecución local
 

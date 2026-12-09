@@ -1,4 +1,4 @@
-FROM eclipse-temurin:21-jdk-alpine AS build
+FROM eclipse-temurin:25-jdk-alpine AS build
 
 WORKDIR /build
 
@@ -10,7 +10,7 @@ COPY src src
 RUN sh ./mvnw -B -ntp package -DskipTests \
  && cp target/sgri-*.jar /build/app.jar
 
-FROM eclipse-temurin:21-jre-alpine
+FROM eclipse-temurin:25-jre-alpine
 
 RUN addgroup -S -g 10001 sgri \
  && adduser -S -D -H -u 10001 -G sgri sgri \

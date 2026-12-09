@@ -5,6 +5,7 @@ import Swal from "sweetalert2";
 import "./Registro.css";
 import { mensajeDeError } from "../utils/mensajeError";
 import { validarPassword } from "../utils/validaciones";
+import { CARGOS, DEPARTAMENTOS } from "../utils/constantes";
 
 function Login() {
   const navigate = useNavigate();
@@ -174,10 +175,11 @@ function Login() {
               onChange={onInputChange}
             >
               <option value="">Seleccione un departamento</option>
-              <option value="Departamento 2">Ventas</option>
-              <option value="Departamento 3">Compras</option>
-              <option value="Departamento 4">Contable</option>
-              <option value="Departamento 5">TI</option>
+              {DEPARTAMENTOS.map(({ valor, etiqueta }) => (
+                <option value={valor} key={etiqueta}>
+                  {etiqueta}
+                </option>
+              ))}
             </select>
           </div>
           <div className="mb-3 col-12 offset-md-1 col-md-5">
@@ -192,11 +194,11 @@ function Login() {
               onChange={onInputChange}
             >
               <option value="">Seleccione un cargo</option>
-              <option value="Cargo 1">Gerente</option>
-              <option value="Cargo 2">Director</option>
-              <option value="Cargo 3">Jefe</option>
-              <option value="Cargo 4">Empleado</option>
-              <option value="Cargo 4">Analista</option>
+              {CARGOS.map(({ valor, etiqueta }) => (
+                <option value={valor} key={etiqueta}>
+                  {etiqueta}
+                </option>
+              ))}
             </select>
           </div>
           <div className="mb-3 col-12 col-md-5">

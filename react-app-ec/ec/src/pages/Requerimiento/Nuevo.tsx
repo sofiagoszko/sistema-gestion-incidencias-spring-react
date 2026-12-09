@@ -8,6 +8,7 @@ import { apiClient } from "../../utils/apiClient";
 import { mensajeDeError } from "../../utils/mensajeError";
 import { useTiposRequerimiento } from "../../hooks/useTiposRequerimiento";
 import { useUsuarios } from "../../hooks/useUsuarios";
+import { ACCEPT_ADJUNTOS, MAX_ADJUNTOS, PRIORIDADES } from "../../utils/constantes";
 
 const Nuevo = () => {
   const navigate = useNavigate();
@@ -140,10 +141,11 @@ const Nuevo = () => {
                 <option value="" hidden>
                   Prioridad
                 </option>
-                <option value="Baja">Baja</option>
-                <option value="Media">Media</option>
-                <option value="Alta">Alta</option>
-                <option value="Urgente">Urgente</option>
+                {PRIORIDADES.map((opcion) => (
+                  <option value={opcion} key={opcion}>
+                    {opcion}
+                  </option>
+                ))}
               </select>
             </div>
           </div>
@@ -184,25 +186,6 @@ const Nuevo = () => {
               />
             </div>
           </div>
-          <div className="col-12 col-md-5">
-            <div className="form-group">
-              <label htmlFor="requerimiento">Requerimiento Relacionado</label>
-              <select
-                className="form-control"
-                id="requerimiento"
-                name="requerimiento"
-              >
-                {" "}
-                <option value="" hidden>
-                  Requerimiento
-                </option>
-                <option>REH-2024-0000000001</option>
-                <option>ERR-2022-0000000002</option>
-                <option>GOP-2024-0000000003</option>
-              </select>
-            </div>
-          </div>
-
           <div className="col-10">
             <div className="form-group">
               <label htmlFor="prioridad">Descripción</label>
@@ -230,11 +213,9 @@ const Nuevo = () => {
                 type="file"
                 id="fileElem"
                 multiple
-                accept=".xls,.xlsx,.csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,
-          .pdf,application/pdf,
-          .doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                accept={ACCEPT_ADJUNTOS}
                 onChange={(e) => {
-                  setAdjuntos(Array.from(e.target.files ?? []).slice(0, 5));
+                  setAdjuntos(Array.from(e.target.files ?? []).slice(0, MAX_ADJUNTOS));
                 }}
               />
               <label
@@ -247,8 +228,11 @@ const Nuevo = () => {
             </div>
             <ul id="fileList" className="d-flex flex-column gap-2">
               {adjuntos &&
-                adjuntos.map((file) => (
-                  <li className="w-100 bg-light border list-unstyled px-2 py-2 rounded-3">
+                adjuntos.map((file, indice) => (
+                  <li
+                    key={`${indice}-${file.name}`}
+                    className="w-100 bg-light border list-unstyled px-2 py-2 rounded-3"
+                  >
                     {file.name}
                   </li>
                 ))}

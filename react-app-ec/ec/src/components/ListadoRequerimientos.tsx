@@ -9,9 +9,9 @@ import { formatearFecha, inicioDelDia, inicioDelDiaSiguiente } from "../utils/fe
 import { useTiposRequerimiento } from "../hooks/useTiposRequerimiento";
 import { useUsuarios } from "../hooks/useUsuarios";
 import { useRequerimientosPaginados } from "../hooks/useRequerimientosPaginados";
+import { ESTADOS } from "../utils/constantes";
 
 const ITEMS_POR_PAGINA = 5;
-const ESTADOS = ["Abierto", "Asignado", "Cerrado"];
 
 type CampoUsuario = "emisor" | "destinatario";
 

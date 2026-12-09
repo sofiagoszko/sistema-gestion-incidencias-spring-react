@@ -4,6 +4,7 @@ import Swal from "sweetalert2";
 import { apiClient } from "../../utils/apiClient";
 import { mensajeDeError } from "../../utils/mensajeError";
 import { useUsuarios } from "../../hooks/useUsuarios";
+import { ESTADOS } from "../../utils/constantes";
 
 //import "./Registro.css";
 
@@ -132,9 +133,11 @@ function EditarRequerimiento() {
               value={estado}
               onChange={onInputChange}
             >
-              <option value="Abierto">Abierto</option>
-              <option value="Asignado">Asignado</option>  {/* Añadido "Asignado" */}
-              <option value="Cerrado">Cerrado</option>
+              {ESTADOS.map((opcion) => (
+                <option value={opcion} key={opcion}>
+                  {opcion}
+                </option>
+              ))}
             </select>
             </div>
             <div className="col-md-6">

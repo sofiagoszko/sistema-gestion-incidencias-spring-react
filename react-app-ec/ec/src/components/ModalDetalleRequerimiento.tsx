@@ -5,6 +5,7 @@ import { apiClient, descargarArchivo } from "../utils/apiClient";
 import { formatearFecha } from "../utils/fechas";
 import { useAuth } from "../utils/AuthContext";
 import { mensajeDeError } from "../utils/mensajeError";
+import { ACCEPT_ADJUNTOS, MAX_ADJUNTOS } from "../utils/constantes";
 import { toast } from "react-toastify";
 import { Comentario as ComentarioInterface } from "../types/Comentario";
 import { Archivo } from "../types/Archivo";
@@ -44,7 +45,7 @@ const ModalDetalleRequerimiento = ({
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!e.target.files) return; // Ensure files exist
 
-    const files = Array.from(e.target.files).slice(0, 5);
+    const files = Array.from(e.target.files).slice(0, MAX_ADJUNTOS);
     setArchivosAdjuntos(files);
   };
 
@@ -253,9 +254,7 @@ const ModalDetalleRequerimiento = ({
                         type="file"
                         className="form-control"
                         id="archivos"
-                        accept=".xls,.xlsx,.csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,
-                        .pdf,application/pdf,
-                        .doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                        accept={ACCEPT_ADJUNTOS}
                         multiple
                         onChange={handleFileChange}
                         ref={fileInputRef}
@@ -288,7 +287,7 @@ const ModalDetalleRequerimiento = ({
                   <ul className="list-unstyled gap-3 d-flex flex-column">
                     {comentarios && comentarios.length ? (
                       comentarios.map((comentario) => (
-                        <Comentario comentario={comentario} />
+                        <Comentario key={comentario.id} comentario={comentario} />
                       ))
                     ) : (
                       <p>No hay comentarios para este requerimiento</p>

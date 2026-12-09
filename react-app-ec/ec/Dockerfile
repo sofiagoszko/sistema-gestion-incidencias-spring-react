@@ -15,7 +15,7 @@ RUN test -n "$VITE_API_URL" || { echo "Falta --build-arg VITE_API_URL (ej: http:
 
 RUN npm run build
 
-FROM nginxinc/nginx-unprivileged:1.30-alpine
+FROM nginxinc/nginx-unprivileged:1.31-alpine
 
 COPY --from=build /tmp/default.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html

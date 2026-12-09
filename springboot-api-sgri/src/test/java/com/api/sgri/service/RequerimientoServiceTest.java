@@ -34,11 +34,10 @@ import com.api.sgri.dto.RequerimientoActualizarRequest;
 import com.api.sgri.dto.FiltroRequerimientos;
 import com.api.sgri.dto.PaginaDTO;
 import com.api.sgri.dto.RequerimientoCrearRequest;
-import com.api.sgri.dto.RequerimientoDTO2;
+import com.api.sgri.dto.RequerimientoDTO;
 import com.api.sgri.exception.BadRequestException;
 import com.api.sgri.exception.ForbiddenException;
 import com.api.sgri.mapper.RequerimientoMapper;
-import com.api.sgri.mapper.RequerimientoMapper2;
 import com.api.sgri.model.Requerimiento;
 import com.api.sgri.model.TipoRequerimiento;
 import com.api.sgri.model.UsuarioEmpresa;
@@ -75,9 +74,6 @@ class RequerimientoServiceTest {
 
     @Mock
     private RequerimientoMapper requerimientoMapper;
-
-    @Mock
-    private RequerimientoMapper2 requerimientoMapper2;
 
     @Mock
     private ArchivoAdjuntoService archivoAdjuntoService;
@@ -289,11 +285,11 @@ class RequerimientoServiceTest {
     @Test
     void sinOrdenPideLosMasRecientesPrimeroYDevuelveLaPaginaMapeada() throws Exception {
         Requerimiento requerimiento = requerimientoExistente();
-        RequerimientoDTO2 dto = new RequerimientoDTO2();
+        RequerimientoDTO dto = new RequerimientoDTO();
         devolverPaginaCon(requerimiento);
-        when(requerimientoMapper2.toDTO(requerimiento)).thenReturn(dto);
+        when(requerimientoMapper.toDTO(requerimiento)).thenReturn(dto);
 
-        PaginaDTO<RequerimientoDTO2> pagina = requerimientoService.buscarRequerimientos(SIN_FILTROS, PageRequest.of(2, 5));
+        PaginaDTO<RequerimientoDTO> pagina = requerimientoService.buscarRequerimientos(SIN_FILTROS, PageRequest.of(2, 5));
 
         ArgumentCaptor<Pageable> pedido = ArgumentCaptor.forClass(Pageable.class);
         capturarBusqueda(pedido);

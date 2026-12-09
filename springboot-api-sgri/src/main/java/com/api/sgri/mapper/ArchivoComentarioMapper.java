@@ -10,11 +10,13 @@ import com.api.sgri.model.ArchivoComentario;
 @Component
 public class ArchivoComentarioMapper {
 
+    private static final String RUTA_DESCARGA = "%s/api/requerimiento/comentarios/%d/archivos/%d/descarga";
+
     @Autowired
     private AppProperties appProperties;
 
     public ArchivoDTO toDTO(ArchivoComentario archivoComentario) {
-        String url = String.format("%s/api/requerimiento/comentarios/%d/archivos/%d/descarga",
+        String url = String.format(RUTA_DESCARGA,
                 appProperties.baseUrl(), archivoComentario.getComentario().getId(), archivoComentario.getId());
         return new ArchivoDTO(archivoComentario.getId(), archivoComentario.getNombre(), url);
     }

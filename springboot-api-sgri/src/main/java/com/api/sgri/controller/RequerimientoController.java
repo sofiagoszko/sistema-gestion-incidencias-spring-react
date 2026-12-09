@@ -1,41 +1,34 @@
 package com.api.sgri.controller;
 
+import java.io.IOException;
 import java.util.List;
 
-import java.io.IOException;
-
-import com.api.sgri.dto.RequerimientoActualizarRequest;
-import com.api.sgri.dto.RequerimientoCrearRequest;
-import com.api.sgri.dto.FiltroRequerimientos;
-import com.api.sgri.exception.BadRequestException;
-import com.api.sgri.exception.ForbiddenException;
-import com.api.sgri.exception.ListFullException;
-import com.api.sgri.mapper.RequerimientoMapper2;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.Resource;
 import org.springframework.data.domain.Pageable;
-
-import jakarta.validation.Valid;
-
-
-import com.api.sgri.exception.NotFoundException;
-import com.api.sgri.mapper.ArchivoAdjuntoMapper;
-import com.api.sgri.service.ArchivoAdjuntoService;
-
-
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.api.sgri.dto.ArchivoDTO;
+import com.api.sgri.dto.FiltroRequerimientos;
+import com.api.sgri.dto.RequerimientoActualizarRequest;
+import com.api.sgri.dto.RequerimientoCrearRequest;
 import com.api.sgri.dto.RequerimientoDTO;
+import com.api.sgri.exception.BadRequestException;
+import com.api.sgri.exception.ForbiddenException;
+import com.api.sgri.exception.ListFullException;
+import com.api.sgri.exception.NotFoundException;
+import com.api.sgri.mapper.ArchivoAdjuntoMapper;
 import com.api.sgri.mapper.RequerimientoMapper;
 import com.api.sgri.model.ArchivoAdjunto;
 import com.api.sgri.model.Requerimiento;
 import com.api.sgri.response.ResponseFactory;
+import com.api.sgri.service.ArchivoAdjuntoService;
 import com.api.sgri.service.RequerimientoService;
 
+import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("api/requerimiento")
@@ -49,19 +42,12 @@ public class RequerimientoController {
 
     @Autowired
     private RequerimientoMapper requerimientoMapper;
-    @Autowired
-    private RequerimientoMapper2 requerimientoMapper2;
+
     @Autowired
     private ArchivoAdjuntoService archivoAdjuntoService;
+
     @Autowired
     private ArchivoAdjuntoMapper archivoAdjuntoMapper;
-
-
-    @GetMapping("/")
-    public ResponseEntity<Object> publicRoute() {
-        return ResponseEntity.ok("Ruta publica...");
-    }
-
 
     @GetMapping("/requerimientos")
     public ResponseEntity<Object> getRequerimientos(@Valid FiltroRequerimientos filtro, Pageable pageable)
@@ -72,9 +58,8 @@ public class RequerimientoController {
     @GetMapping("/requerimientos/{id}")
     public ResponseEntity<Object> getRequerimiento(@PathVariable Long id) throws NotFoundException {
         Requerimiento requerimiento = requerimientoService.obtenerRequerimientoPorId(id);
-        return responseFactory.ok("Requerimiento obtenido con éxito", requerimientoMapper2.toDTO(requerimiento));
+        return responseFactory.ok("Requerimiento obtenido con éxito", requerimientoMapper.toDTO(requerimiento));
     }
-
 
     @PutMapping("/requerimientos/{id}")
     public ResponseEntity<Object> updateRequerimiento(@PathVariable Long id, @Valid @RequestBody RequerimientoActualizarRequest request)
@@ -82,7 +67,6 @@ public class RequerimientoController {
         RequerimientoDTO requerimientoActualizado = requerimientoService.actualizarRequerimiento(id, request);
         return responseFactory.ok("Requerimiento actualizado con éxito", requerimientoActualizado);
     }
-
 
     @PostMapping(value = "/nuevo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<Object> createRequerimiento(
@@ -128,5 +112,4 @@ public class RequerimientoController {
         ArchivoAdjunto archivoAdjunto = requerimientoService.eliminarArchivoAdjunto(idRequerimiento, idArchivo);
         return responseFactory.ok("Archivo eliminado con éxito", archivoAdjuntoMapper.toDTO(archivoAdjunto));
     }
-
 }

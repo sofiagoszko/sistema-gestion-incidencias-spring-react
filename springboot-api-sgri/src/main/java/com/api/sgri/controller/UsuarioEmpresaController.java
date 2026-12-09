@@ -49,14 +49,8 @@ public class UsuarioEmpresaController {
     @Autowired
     private UsuarioEmpresaMapper usuarioEmpresaMapper;
 
-
-    @GetMapping("/")
-    public ResponseEntity<Object> publicRoute() {
-        return ResponseEntity.ok("Ruta publica...");
-    }
-
     @GetMapping("/usuarios")
-    public ResponseEntity<Object> getUsuarios(@RequestParam(required = false) String param) {
+    public ResponseEntity<Object> getUsuarios() {
         return responseFactory.ok("Usuarios obtenidos con éxito", usuarioEmpresaService.getUsuarioEmpresas());
     }
 

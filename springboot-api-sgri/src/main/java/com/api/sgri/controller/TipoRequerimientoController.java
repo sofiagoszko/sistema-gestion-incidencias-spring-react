@@ -2,20 +2,18 @@ package com.api.sgri.controller;
 
 import java.util.List;
 
-import com.api.sgri.exception.NotFoundException;
 import org.springframework.beans.factory.annotation.Autowired;
-
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.api.sgri.dto.CategoriaTipoDTO;
 import com.api.sgri.dto.TipoRequerimientoDTO;
+import com.api.sgri.exception.NotFoundException;
 import com.api.sgri.mapper.CategoriaTipoMapper;
 import com.api.sgri.mapper.TipoRequerimientoMapper;
 import com.api.sgri.model.CategoriaTipo;
@@ -44,7 +42,7 @@ public class TipoRequerimientoController {
     }
 
     @GetMapping("/tipos")
-    public ResponseEntity<Object> getAll(@RequestParam(required = false) String param) {
+    public ResponseEntity<Object> getAll() {
         List<TipoRequerimientoDTO> tiposRequerimiento = tipoRequerimientoService.getTipoRequerimientos();
         return ResponseEntity.ok(tiposRequerimiento);
     }

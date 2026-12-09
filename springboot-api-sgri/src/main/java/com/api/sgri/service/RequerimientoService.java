@@ -28,13 +28,11 @@ import com.api.sgri.dto.PaginaDTO;
 import com.api.sgri.dto.RequerimientoActualizarRequest;
 import com.api.sgri.dto.RequerimientoCrearRequest;
 import com.api.sgri.dto.RequerimientoDTO;
-import com.api.sgri.dto.RequerimientoDTO2;
 import com.api.sgri.exception.BadRequestException;
 import com.api.sgri.exception.ForbiddenException;
 import com.api.sgri.exception.ListFullException;
 import com.api.sgri.exception.NotFoundException;
 import com.api.sgri.mapper.RequerimientoMapper;
-import com.api.sgri.mapper.RequerimientoMapper2;
 import com.api.sgri.model.ArchivoAdjunto;
 import com.api.sgri.model.Requerimiento;
 import com.api.sgri.model.TipoRequerimiento;
@@ -73,9 +71,6 @@ public class RequerimientoService {
 
     @Autowired
     private RequerimientoMapper requerimientoMapper;
-
-    @Autowired
-    private RequerimientoMapper2 requerimientoMapper2;
 
     @Autowired
     private ArchivoAdjuntoService archivoAdjuntoService;
@@ -120,7 +115,7 @@ public class RequerimientoService {
     }
 
     @Transactional(readOnly = true)
-    public PaginaDTO<RequerimientoDTO2> buscarRequerimientos(FiltroRequerimientos filtro, Pageable pageable)
+    public PaginaDTO<RequerimientoDTO> buscarRequerimientos(FiltroRequerimientos filtro, Pageable pageable)
             throws BadRequestException {
         if (filtro.desde() != null && filtro.hasta() != null && !filtro.desde().isBefore(filtro.hasta())) {
             throw new BadRequestException(RANGO_INVALIDO);
@@ -136,7 +131,7 @@ public class RequerimientoService {
                 RequerimientoSpecifications.desde(fechaHoraServidor(filtro.desde())),
                 RequerimientoSpecifications.antesDe(fechaHoraServidor(filtro.hasta())));
 
-        return PaginaDTO.de(requerimientoRepository.findAll(especificacion, paginado).map(requerimientoMapper2::toDTO));
+        return PaginaDTO.de(requerimientoRepository.findAll(especificacion, paginado).map(requerimientoMapper::toDTO));
     }
 
     public Requerimiento obtenerRequerimientoPorId(Long id) throws NotFoundException {

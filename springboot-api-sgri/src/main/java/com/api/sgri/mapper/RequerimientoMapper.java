@@ -2,7 +2,6 @@ package com.api.sgri.mapper;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -16,18 +15,20 @@ import com.api.sgri.model.UsuarioEmpresa;
 @Component
 public class RequerimientoMapper {
 
+    @Autowired
+    private ComentarioMapper comentarioMapper;
 
     @Autowired
-    private ComentarioMapper2 comentarioMapper2;
+    private UsuarioEmpresaMapper usuarioEmpresaMapper;
+
+    @Autowired
+    private TipoRequerimientoMapper tipoRequerimientoMapper;
 
     @Autowired
     private ArchivoAdjuntoMapper archivoAdjuntoMapper;
 
-    public RequerimientoMapper() {
-    }
     public RequerimientoDTO toDTO(Requerimiento requerimiento) {
         RequerimientoDTO dto = new RequerimientoDTO();
-
         dto.setId(requerimiento.getId());
         dto.setAsunto(requerimiento.getAsunto());
         dto.setCodigo(requerimiento.getCodigo());
@@ -37,22 +38,18 @@ public class RequerimientoMapper {
         dto.setPrioridad(requerimiento.getPrioridad());
         dto.setCategoriaTipo(requerimiento.getCategoria());
 
-        dto.setTipoRequerimiento(requerimiento.getTipoRequerimiento().getId());
-        dto.setUsuarioEmisor(requerimiento.getUsuarioEmisor().getId());
-        dto.setUsuarioDestinatario(requerimiento.getUsuarioDestinatario() != null ? requerimiento.getUsuarioDestinatario().getId() : null);
+        dto.setTipoRequerimiento(tipoRequerimientoMapper.toDTO(requerimiento.getTipoRequerimiento()));
+        dto.setUsuarioEmisor(usuarioEmpresaMapper.toResumen(requerimiento.getUsuarioEmisor()));
+        dto.setUsuarioDestinatario(requerimiento.getUsuarioDestinatario() != null
+                ? usuarioEmpresaMapper.toResumen(requerimiento.getUsuarioDestinatario())
+                : null);
 
-        if (requerimiento.getComentarios() != null) {
-            dto.setComentarios(requerimiento.getComentarios().stream()
-                .map(comentarioMapper2::toDTO)
-                .collect(Collectors.toList()));
-        }else {
-            requerimiento.setComentarios(new ArrayList<>());
-        }
-
+        dto.setComentarios(requerimiento.getComentarios() != null
+                ? requerimiento.getComentarios().stream().map(comentarioMapper::toDTO).toList()
+                : List.of());
         dto.setArchivosAdjuntos(requerimiento.getArchivosAdjuntos() != null
                 ? requerimiento.getArchivosAdjuntos().stream().map(archivoAdjuntoMapper::toDTO).toList()
                 : List.of());
-
         return dto;
     }
 

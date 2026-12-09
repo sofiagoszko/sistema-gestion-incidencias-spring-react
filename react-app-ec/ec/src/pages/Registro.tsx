@@ -1,9 +1,12 @@
-﻿import { useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useNavigate, Link } from "react-router";
 import "./Registro.css";
 import Swal from "sweetalert2";
-import { mensajeDeError, mensajeDeRespuesta } from "../utils/mensajeError";
+import axios from "axios";
+import { apiClient } from "../utils/apiClient";
+import { mensajeDeError } from "../utils/mensajeError";
 import { validarLegajo, validarPassword } from "../utils/validaciones";
+import { CARGOS, DEPARTAMENTOS } from "../utils/constantes";
 
 function Login() {
   // Estado para los campos del formulario y el error
@@ -37,50 +40,29 @@ function Login() {
       return;
     }
 
-    let response: Response;
     try {
-      response = await fetch(
-        `${import.meta.env.VITE_API_URL}/usuario-empresa/registracion`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            nombre: nombre,
-            apellido: apellido,
-            email: email,
-            password: password,
-            userName: usuario,
-            legajo: legajo,
-            cargo: cargo,
-            departamento: departamento,
-          }),
-        }
-      );
-    } catch (error) {
-      console.error("Error de conexión al registrar usuario:", error);
-      mostrarAlerta(mensajeDeError(error), "danger");
-      return;
-    }
-
-    if (response.ok) {
-      Swal.fire({
-        icon: "success",
-        title: "Éxito",
-        text: "¡Usuario creado con éxito!",
-      }).then(() => {
-        navigate("/");
+      await apiClient.post("/usuario-empresa/registracion", {
+        nombre,
+        apellido,
+        email,
+        password,
+        userName: usuario,
+        legajo,
+        cargo,
+        departamento,
       });
-      navigate("/");
+    } catch (error) {
+      const esErrorDelServidor = !axios.isAxiosError(error) || !error.response || error.response.status >= 500;
+      mostrarAlerta(mensajeDeError(error), esErrorDelServidor ? "danger" : "warning");
       return;
     }
 
-    const data: unknown = await response.json().catch(() => null);
-    mostrarAlerta(
-      mensajeDeRespuesta(response.status, data),
-      response.status >= 500 ? "danger" : "warning"
-    );
+    Swal.fire({
+      icon: "success",
+      title: "Éxito",
+      text: "¡Usuario creado con éxito!",
+    });
+    navigate("/");
   };
 
   return (
@@ -163,10 +145,11 @@ function Login() {
               required
             >
               <option value="">Seleccione un departamento</option>
-              <option value="Departamento 2">Ventas</option>
-              <option value="Departamento 3">Compras</option>
-              <option value="Departamento 4">Contable</option>
-              <option value="Departamento 5">TI</option>
+              {DEPARTAMENTOS.map(({ valor, etiqueta }) => (
+                <option value={valor} key={etiqueta}>
+                  {etiqueta}
+                </option>
+              ))}
             </select>
           </div>
           <div className="mb-3 col-12 offset-md-1 col-md-5">
@@ -182,11 +165,11 @@ function Login() {
               required
             >
               <option value="">Seleccione un cargo</option>
-              <option value="Cargo 1">Gerente</option>
-              <option value="Cargo 2">Director</option>
-              <option value="Cargo 3">Jefe</option>
-              <option value="Cargo 4">Empleado</option>
-              <option value="Cargo 4">Analista</option>
+              {CARGOS.map(({ valor, etiqueta }) => (
+                <option value={valor} key={etiqueta}>
+                  {etiqueta}
+                </option>
+              ))}
             </select>
           </div>
           <div className="mb-3 col-12 col-md-5">

@@ -1,0 +1,134 @@
+name: Release
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: version
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.calculo.outputs.version }}
+      publicar: ${{ steps.calculo.outputs.publicar }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - name: Calcular la versión
+        id: calculo
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          actual="$(gh api "repos/$REPO/git/ref/heads/main" --jq .object.sha)"
+          if [ "$actual" != "$SHA" ]; then
+            echo "::notice::$SHA ya no es el último commit de main ($actual): no se publica."
+            echo "publicar=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          node scripts/release/version.mjs
+
+  imagenes:
+    name: imagen (${{ matrix.imagen }})
+    needs: version
+    if: needs.version.outputs.publicar == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        include:
+          - imagen: api
+            contexto: springboot-api-sgri
+            build_arg: ""
+          - imagen: web
+            contexto: react-app-ec/ec
+            build_arg: VITE_API_URL=http://localhost:8080/api
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - name: Construir la imagen versionada
+        env:
+          IMAGEN: sgri-${{ matrix.imagen }}
+          CONTEXTO: ${{ matrix.contexto }}
+          BUILD_ARG: ${{ matrix.build_arg }}
+          VERSION: ${{ needs.version.outputs.version }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          FUENTE: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          docker build ${BUILD_ARG:+--build-arg "$BUILD_ARG"} \
+            --label "org.opencontainers.image.version=$VERSION" \
+            --label "org.opencontainers.image.revision=$SHA" \
+            --label "org.opencontainers.image.source=$FUENTE" \
+            -t "$IMAGEN:$VERSION" "$CONTEXTO"
+          docker image inspect "$IMAGEN:$VERSION" --format '{{ json .Config.Labels }}'
+
+  release:
+    name: release
+    needs: [version, imagenes]
+    if: needs.version.outputs.publicar == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - name: Generar las notas
+        id: notas
+        run: node scripts/release/version.mjs --notas "$RUNNER_TEMP/notas.md"
+      - name: Crear la release y el tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          VERSION: ${{ needs.version.outputs.version }}
+          VERSION_NOTAS: ${{ steps.notas.outputs.version }}
+        run: |
+          if [ "$VERSION_NOTAS" != "$VERSION" ]; then
+            echo "::error::La versión cambió entre jobs ($VERSION y $VERSION_NOTAS)."
+            exit 1
+          fi
+          existentes="$(gh api "repos/$REPO/git/matching-refs/tags/$VERSION" --jq '.[].ref')"
+          if printf '%s\n' "$existentes" | grep -qx "refs/tags/$VERSION"; then
+            echo "::error::El tag $VERSION ya existe: no se mueve ni se reescribe."
+            exit 1
+          fi
+          gh release create "$VERSION" --repo "$REPO" --target "$SHA" --title "$VERSION" --notes-file "$RUNNER_TEMP/notas.md"
+          creado="$(gh api "repos/$REPO/git/ref/tags/$VERSION" --jq .object.sha)"
+          if [ "$creado" != "$SHA" ]; then
+            echo "::error::El tag $VERSION apunta a $creado y no a $SHA."
+            exit 1
+          fi
+          echo "Release $VERSION creada sobre $SHA."

@@ -9,6 +9,7 @@ import jakarta.persistence.*;
 
 
 import lombok.Data;
+import lombok.ToString;
 
 @Entity
 @Data
@@ -26,6 +27,7 @@ public class UsuarioEmpresa {
     @Column(name = "email")
     private String email;
 
+    @ToString.Exclude
     @JsonIgnore
     @Column(name = "password")
     private String password;
@@ -44,16 +46,19 @@ public class UsuarioEmpresa {
     private String fotoPerfil;
 
 
+    @ToString.Exclude
     @JsonIgnore
     @OneToMany(mappedBy = "usuarioEmisor", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     private List<Requerimiento> requerimientosEmitidos;
 
 
+    @ToString.Exclude
     @JsonIgnore
     @OneToMany(mappedBy = "usuarioDestinatario", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     private List<Requerimiento> requerimientosPropietario;
 
 
+    @ToString.Exclude
     @JsonIgnore
     @OneToMany(mappedBy = "usuarioEmisorComentario", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     private List<Comentario> comentarios;

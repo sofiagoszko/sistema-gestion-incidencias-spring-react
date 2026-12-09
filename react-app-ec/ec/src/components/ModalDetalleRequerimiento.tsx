@@ -1,13 +1,18 @@
 import { FormEvent, useRef, useState } from "react";
 import { Requerimiento } from "../types/Requerimiento";
 import ColoresEstado from "../utils/ColoresEstado";
-import axios from "axios";
+import { apiClient, descargarArchivo } from "../utils/apiClient";
+import { formatearFecha } from "../utils/fechas";
+import { useAuth } from "../utils/AuthContext";
+import { mensajeDeError } from "../utils/mensajeError";
+import { ACCEPT_ADJUNTOS, MAX_ADJUNTOS } from "../utils/constantes";
 import { toast } from "react-toastify";
 import { Comentario as ComentarioInterface } from "../types/Comentario";
+import { Archivo } from "../types/Archivo";
 import Comentario from "./Comentario";
 
 interface ModalProps {
-  requerimiento: Requerimiento | undefined;
+  requerimiento: Requerimiento;
   mostrarModal: boolean;
   closeModal: () => void;
 }
@@ -17,7 +22,6 @@ const ModalDetalleRequerimiento = ({
   mostrarModal,
   closeModal,
 }: ModalProps) => {
-  if (requerimiento === undefined) return;
   const [nuevoComentario, setNuevoComentario] = useState("");
   const [asunto, setAsunto] = useState("");
   const [comentarios, setComentarios] = useState<ComentarioInterface[]>(
@@ -26,14 +30,22 @@ const ModalDetalleRequerimiento = ({
 
   const [archivosAdjuntos, setArchivosAdjuntos] = useState<File[]>([]);
   const [cargarComentario, setCargarComentario] = useState(false);
-  const authToken = localStorage.getItem("authToken");
-  const userId = localStorage.getItem("userId");
+  const { usuarioId } = useAuth();
+  const esParte =
+    usuarioId !== null &&
+    (requerimiento.usuarioEmisor.id === usuarioId ||
+      requerimiento.usuarioDestinatario?.id === usuarioId);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const descargar = (archivo: Archivo) =>
+    descargarArchivo(archivo.url, archivo.nombre).catch((error) =>
+      toast.error(mensajeDeError(error))
+    );
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!e.target.files) return; // Ensure files exist
 
-    const files = Array.from(e.target.files).slice(0, 5);
+    const files = Array.from(e.target.files).slice(0, MAX_ADJUNTOS);
     setArchivosAdjuntos(files);
   };
 
@@ -47,10 +59,8 @@ const ModalDetalleRequerimiento = ({
       new Blob(
         [
           JSON.stringify({
-            asunto: asunto,
+            asunto,
             descripcion: nuevoComentario,
-            fecha_hora: new Date().toISOString().split(".")[0],
-            usuarioEmisorComentario: userId,
           }),
         ],
         { type: "application/json" }
@@ -58,24 +68,13 @@ const ModalDetalleRequerimiento = ({
     );
 
     if (archivosAdjuntos) {
-      console.log(archivosAdjuntos);
       archivosAdjuntos.forEach((file) => {
         formData.append(`archivos`, file);
       });
     }
 
-    axios
-      .post(
-        `${import.meta.env.VITE_API_URL}/requerimiento/${
-          requerimiento.id
-        }/comentario`,
-        formData,
-        {
-          headers: {
-            Authorization: `Bearer ${authToken}`,
-          },
-        }
-      )
+    apiClient
+      .post(`/requerimiento/${requerimiento.id}/comentario`, formData)
       .then((res) => {
         setComentarios(
           [...comentarios, res.data.data].sort(
@@ -90,7 +89,8 @@ const ModalDetalleRequerimiento = ({
         setArchivosAdjuntos([]);
         setCargarComentario(false);
         toast("Comentario cargado exitosamente");
-      });
+      })
+      .catch((error) => toast.error(mensajeDeError(error)));
   };
 
   return (
@@ -183,7 +183,7 @@ const ModalDetalleRequerimiento = ({
                     <p>
                       <b>Fecha y hora de emisión</b>
                       <br />
-                      {new Date(requerimiento.fechaHora).toLocaleDateString()}
+                      {formatearFecha(requerimiento.fechaHora)}
                     </p>
                   </div>
                 </div>
@@ -193,20 +193,20 @@ const ModalDetalleRequerimiento = ({
                   <h1 className="mb-3">Archivos adjuntos</h1>
                   <ul className="list-unstyled lista-botones">
                     {requerimiento.archivosAdjuntos.length ? (
-                      requerimiento.archivosAdjuntos.map((file, index) => (
+                      requerimiento.archivosAdjuntos.map((archivo) => (
                         <li
                           className="bg-light rounded-pill px-4 fw-bold"
-                          key={index}
+                          key={archivo.id}
                         >
-                          {`${file
-                            .split("/")
-                            .slice(-1)[0]
-                            .split("_")
-                            .slice(1)
-                            .join("_")}`}
-                          <a href={file} target="_blank" className="btn">
+                          {archivo.nombre}
+                          <button
+                            type="button"
+                            className="btn"
+                            aria-label={`Descargar ${archivo.nombre}`}
+                            onClick={() => descargar(archivo)}
+                          >
                             <i className="bi bi-download"></i>
-                          </a>
+                          </button>
                         </li>
                       ))
                     ) : (
@@ -217,14 +217,17 @@ const ModalDetalleRequerimiento = ({
                 <div>
                   <div className="d-flex justify-content-between align-items-center my-3">
                     <h1>Comentarios</h1>
-                    <button className="btn">
-                      <i
-                        className="bi bi-plus fs-3"
-                        onClick={() => setCargarComentario(true)}
-                      ></i>
-                    </button>
+                    {esParte && (
+                      <button className="btn">
+                        <i
+                          className="bi bi-plus fs-3"
+                          onClick={() => setCargarComentario(true)}
+                        ></i>
+                      </button>
+                    )}
                   </div>
                   {/* Formulario de comentarios */}
+                  {esParte && (
                   <form
                     onSubmit={handleComentarioSubmit}
                     className={`${cargarComentario ? "" : "d-none"} px-2 mb-4`}
@@ -251,9 +254,7 @@ const ModalDetalleRequerimiento = ({
                         type="file"
                         className="form-control"
                         id="archivos"
-                        accept=".xls,.xlsx,.csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,
-                        .pdf,application/pdf,
-                        .doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                        accept={ACCEPT_ADJUNTOS}
                         multiple
                         onChange={handleFileChange}
                         ref={fileInputRef}
@@ -281,11 +282,12 @@ const ModalDetalleRequerimiento = ({
                       </button>
                     </div>
                   </form>
+                  )}
                   {/* FIN Formulario de comentarios */}
                   <ul className="list-unstyled gap-3 d-flex flex-column">
                     {comentarios && comentarios.length ? (
                       comentarios.map((comentario) => (
-                        <Comentario comentario={comentario} />
+                        <Comentario key={comentario.id} comentario={comentario} />
                       ))
                     ) : (
                       <p>No hay comentarios para este requerimiento</p>

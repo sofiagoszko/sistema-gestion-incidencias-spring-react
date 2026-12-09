@@ -1,52 +1,76 @@
 import {
-  useState,
-  useEffect,
   createContext,
+  useCallback,
   useContext,
-  type Dispatch,
+  useEffect,
+  useMemo,
+  useState,
   type ReactNode,
-  type SetStateAction,
-} from 'react';
-import { useNavigate } from 'react-router';
+} from "react";
+import { useNavigate } from "react-router";
+import { registrarSesionExpirada } from "./apiClient";
+import { borrarSesion, guardarToken, leerSesion, type Sesion } from "./sesion";
 
 interface AuthContextValue {
-    isAuthenticated: boolean;
-    setIsAuthenticated: Dispatch<SetStateAction<boolean>>;
-    handleLogout: () => void;
+  isAuthenticated: boolean;
+  usuarioId: number | null;
+  userName: string | null;
+  login: (token: string) => boolean;
+  logout: () => void;
 }
 
-const AuthContext = createContext<AuthContextValue | undefined>(undefined); // Crear contexto
+const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+
+function sesionInicial(): Sesion | null {
+  const sesion = leerSesion();
+  if (!sesion) {
+    borrarSesion();
+  }
+  return sesion;
+}
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
-    const [isAuthenticated, setIsAuthenticated] = useState(() => {
-        return localStorage.getItem('authToken') !== null;
-    });
-    useEffect(() => {
-        console.log("isAuthenticated:", isAuthenticated);  // Monitorea cuando se actualiza el estado
-    }, [isAuthenticated]);
+  const [sesion, setSesion] = useState<Sesion | null>(sesionInicial);
+  const navigate = useNavigate();
 
+  const logout = useCallback(() => {
+    borrarSesion();
+    setSesion(null);
+    navigate("/");
+  }, [navigate]);
 
-    const navigate = useNavigate();
-
-    const handleLogout = () => {
-        localStorage.removeItem('authToken');
-        localStorage.removeItem('user');
-        localStorage.removeItem('userId');
-        setIsAuthenticated(false);
-        navigate("/");
+  const login = useCallback((token: string) => {
+    guardarToken(token);
+    const nuevaSesion = leerSesion();
+    if (!nuevaSesion) {
+      borrarSesion();
     }
+    setSesion(nuevaSesion);
+    return nuevaSesion !== null;
+  }, []);
 
-    return (
-        <AuthContext.Provider value={{ isAuthenticated, setIsAuthenticated, handleLogout }}>
-            {children}
-        </AuthContext.Provider>
-    );
+  useEffect(() => {
+    registrarSesionExpirada(logout);
+  }, [logout]);
+
+  const valor = useMemo(
+    () => ({
+      isAuthenticated: sesion !== null,
+      usuarioId: sesion?.usuarioId ?? null,
+      userName: sesion?.userName ?? null,
+      login,
+      logout,
+    }),
+    [sesion, login, logout]
+  );
+
+  return <AuthContext.Provider value={valor}>{children}</AuthContext.Provider>;
 };
 
 export const useAuth = () => {
-    const context = useContext(AuthContext);
-    if (context === undefined) {
-        throw new Error('useAuth must be used within an AuthProvider');
-    }
-    return context;
+  const context = useContext(AuthContext);
+  if (context === undefined) {
+    throw new Error("useAuth must be used within an AuthProvider");
+  }
+  return context;
 };

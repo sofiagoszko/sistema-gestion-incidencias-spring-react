@@ -16,6 +16,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import lombok.Data;
+import lombok.ToString;
 
 @Entity
 @Data
@@ -45,6 +46,7 @@ public class Comentario {
     @JsonIgnore
     private Requerimiento requerimiento;
    
+    @ToString.Exclude
     @OneToMany(mappedBy = "comentario", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ArchivoComentario> archivosComentario = new ArrayList<>();
     

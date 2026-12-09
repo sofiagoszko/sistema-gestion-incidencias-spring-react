@@ -9,6 +9,7 @@ import MisAsignaciones from "./pages/Requerimiento/MisAsignaciones";
 import MisSolicitudes from "./pages/Requerimiento/MisSolicitudes";
 import Solicitudes from "./pages/Requerimiento/Solicitudes";
 import EditarRequerimiento from "./pages/Requerimiento/EditarRequerimiento.js";
+import RutaProtegida from "./components/RutaProtegida";
 import { AuthProvider } from "./utils/AuthContext";
 function App() {
   return (
@@ -18,19 +19,21 @@ function App() {
           <Route path="/" element={<Login />} />
           <Route path="/registro" element={<Registro />} />
           <Route path="/recuperar-contrasena" element={<RecuperarPass />} />
-          <Route path="/home" element={<Home />} />
-          <Route path="/usuario/:id" element={<EditarUsuario />}/>
-          <Route path="/requerimiento/nuevo" element={<NuevoRequerimiento />} />
-          <Route
-            path="/requerimiento/mis-asignaciones"
-            element={<MisAsignaciones />}
-          />
-          <Route
-            path="/requerimiento/mis-solicitudes"
-            element={<MisSolicitudes />}
-          />
-          <Route path="/requerimiento/solicitudes" element={<Solicitudes />} />
-          <Route path="/requerimiento/editar/:id" element={<EditarRequerimiento />}/>
+          <Route element={<RutaProtegida />}>
+            <Route path="/home" element={<Home />} />
+            <Route path="/usuario/:id" element={<EditarUsuario />}/>
+            <Route path="/requerimiento/nuevo" element={<NuevoRequerimiento />} />
+            <Route
+              path="/requerimiento/mis-asignaciones"
+              element={<MisAsignaciones />}
+            />
+            <Route
+              path="/requerimiento/mis-solicitudes"
+              element={<MisSolicitudes />}
+            />
+            <Route path="/requerimiento/solicitudes" element={<Solicitudes />} />
+            <Route path="/requerimiento/editar/:id" element={<EditarRequerimiento />}/>
+          </Route>
         </Routes>
         </AuthProvider>
       </Router>

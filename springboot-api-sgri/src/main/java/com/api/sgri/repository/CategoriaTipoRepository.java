@@ -9,5 +9,5 @@ import com.api.sgri.model.CategoriaTipo;
 public interface CategoriaTipoRepository extends JpaRepository<CategoriaTipo, Long> {
     List<CategoriaTipo> findByTipoRequerimiento_Id(Long tipoRequerimientoId);
 
-    boolean existsByIdAndTipoRequerimiento_Id(Long categoriaId, Long tipoRequerimientoId);
+    boolean existsByDescripcionAndTipoRequerimiento_Id(String descripcion, Long tipoRequerimientoId);
 }

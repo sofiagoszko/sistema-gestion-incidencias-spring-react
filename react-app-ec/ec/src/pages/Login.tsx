@@ -1,8 +1,14 @@
-﻿import { useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useNavigate, Link } from "react-router";
 import "./Login.css";
-import { jwtDecode } from "jwt-decode";
+import axios from "axios";
 import { Eye, EyeOff } from "lucide-react";
+import { apiClient, type RespuestaApi } from "../utils/apiClient";
+import { useAuth } from "../utils/AuthContext";
+import { mensajeDeError, mensajeDeRespuesta } from "../utils/mensajeError";
+
+const CREDENCIALES_INVALIDAS = "Por favor, verifica tus credenciales y vuelve a intentarlo";
+const STATUS_CREDENCIALES_INVALIDAS = [400, 401, 404];
 
 function Login() {
   // Estado para los campos del formulario y el error
@@ -13,54 +19,32 @@ function Login() {
   const [alertType, setAlertType] = useState("");
   const [showAlert, setShowAlert] = useState(false);
   const navigate = useNavigate();
+  const { login } = useAuth();
 
-  // Maneja el envío del formulario
+  const mostrarAlerta = (mensaje: string, tipo: "warning" | "danger") => {
+    setAlertMessage(mensaje);
+    setAlertType(tipo);
+    setShowAlert(true);
+  };
+
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    //setShowAlert(true);
-    // navigate("/home");
     try {
-      //console.log(AUTH_ENDPOINT)
-      const response = await fetch(
-        `${import.meta.env.VITE_API_URL}/usuario-empresa/credenciales`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            userName: usuario,
-            password: password,
-          }),
-        }
+      const respuesta = await apiClient.post<RespuestaApi<string>>(
+        "/usuario-empresa/credenciales",
+        { userName: usuario, password }
       );
-
-      const data = await response.json();
-      console.log("Respuesta del backend:", data);
-
-      if (response.ok) {
-        //const data = await response.json();
-        const authToken = data.data;
-        localStorage.setItem("authToken", authToken);
-        localStorage.setItem("user", usuario);
-        const decodedToken = jwtDecode(authToken) as { id: number };
-        const userId = decodedToken.id;
-        localStorage.setItem("userId", userId.toString());
+      if (login(respuesta.data.data)) {
         navigate("/home");
       } else {
-        setAlertMessage(
-          "Por favor, verifica tus credenciales y vuelve a intentarlo"
-        );
-        setAlertType("warning");
-        setShowAlert(true);
+        mostrarAlerta(mensajeDeRespuesta(500, null), "danger");
       }
     } catch (error) {
-      console.error("Error en la autenticación:", error);
-      setAlertMessage(
-        "Hubo un problema con el servidor. Inténtalo de nuevo más tarde."
-      );
-      setAlertType("danger");
-      setShowAlert(true);
+      if (axios.isAxiosError(error) && error.response && STATUS_CREDENCIALES_INVALIDAS.includes(error.response.status)) {
+        mostrarAlerta(CREDENCIALES_INVALIDAS, "warning");
+      } else {
+        mostrarAlerta(mensajeDeError(error), "danger");
+      }
     }
   };
 

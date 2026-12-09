@@ -1,15 +1,9 @@
 package com.api.sgri.controller;
 
 import java.io.IOException;
-import java.util.List;
 
-import com.api.sgri.dto.UsuarioUpdateRequest;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -22,24 +16,26 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.api.sgri.dto.AuthDTO;
+import com.api.sgri.dto.UsuarioActualizarRequest;
 import com.api.sgri.dto.UsuarioEmpresaDTO;
+import com.api.sgri.dto.UsuarioRegistroRequest;
 import com.api.sgri.exception.BadRequestException;
 import com.api.sgri.exception.DuplicateUserException;
+import com.api.sgri.exception.ForbiddenException;
 import com.api.sgri.exception.NotFoundException;
+import com.api.sgri.exception.TooManyRequestsException;
 import com.api.sgri.exception.UnauthorizedException;
 import com.api.sgri.mapper.UsuarioEmpresaMapper;
 import com.api.sgri.model.UsuarioEmpresa;
-import com.api.sgri.response.HttpBodyResponse;
 import com.api.sgri.response.ResponseFactory;
 import com.api.sgri.service.AuthService;
 import com.api.sgri.service.UsuarioEmpresaService;
 
+import jakarta.validation.Valid;
+
 @RestController
 @RequestMapping("api/usuario-empresa")
-@CrossOrigin(origins = "*")
 public class UsuarioEmpresaController {
-
-    private static final Logger log = LoggerFactory.getLogger(UsuarioEmpresaController.class);
 
     @Autowired
     private AuthService authService;
@@ -53,194 +49,48 @@ public class UsuarioEmpresaController {
     @Autowired
     private UsuarioEmpresaMapper usuarioEmpresaMapper;
 
-
-    @GetMapping("/")
-    public ResponseEntity<Object> publicRoute() {
-        return ResponseEntity.ok("Ruta publica...");
-    }
-
     @GetMapping("/usuarios")
-    public ResponseEntity<Object> getUsuarios(@RequestParam(required = false) String param) {
-        try {
-            List<UsuarioEmpresaDTO> usuarios = usuarioEmpresaService.getUsuarioEmpresas();
-
-            HttpBodyResponse data = new HttpBodyResponse.Builder()
-                    .message("Usuarios obtenidos con éxito")
-                    .data(usuarios)
-                    .build();
-
-            return ResponseEntity.status(data.getStatusCode()).body(data);
-        } catch (Exception e) {
-            return responseFactory.internalServerError();
-        }
+    public ResponseEntity<Object> getUsuarios() {
+        return responseFactory.ok("Usuarios obtenidos con éxito", usuarioEmpresaService.getUsuarioEmpresas());
     }
 
     @GetMapping("/usuarios/{id}")
-    public ResponseEntity<Object> getUsuario(@PathVariable Long id) {
-        try {
-            UsuarioEmpresaDTO usuario = usuarioEmpresaService.getUsuarioEmpresaById(id);
-
-            HttpBodyResponse data = new HttpBodyResponse.Builder()
-                    .message("Usuario obtenido con éxito")
-                    .data(usuario)
-                    .build();
-
-            return ResponseEntity.status(data.getStatusCode()).body(data);
-        } catch (NotFoundException e) {
-            return responseFactory.errorNotFound("Recurso no encontrado");
-        } catch (Exception e) {
-            return responseFactory.internalServerError();
-        }
-    }
-
-    @GetMapping("/usuarios/email/{email}")
-    public ResponseEntity<Object> getUsuarioByEmail(@PathVariable String email) throws NotFoundException {
-        try {
-            UsuarioEmpresaDTO usuario = usuarioEmpresaMapper.toDTO(usuarioEmpresaService.getUsuarioEmpresaByEmail(email));
-
-            HttpBodyResponse data = new HttpBodyResponse.Builder()
-                    .message("Usuario obtenido con éxito")
-                    .data(usuario)
-                    .build();
-
-            return ResponseEntity.status(data.getStatusCode()).body(data);
-        } catch (NotFoundException e) {
-            return responseFactory.errorNotFound("Recurso no encontrado");
-        } catch (Exception e) {
-            return responseFactory.internalServerError();
-        }
+    public ResponseEntity<Object> getUsuario(@PathVariable Long id) throws ForbiddenException, NotFoundException {
+        return responseFactory.ok("Usuario obtenido con éxito", usuarioEmpresaService.getUsuarioEmpresaById(id));
     }
 
     @PostMapping("/credenciales")
-    public ResponseEntity<Object> loginByCredentials(@RequestBody AuthDTO authDTO) {
-
-        String userName = authDTO.getUserName();
-        String password = authDTO.getPassword();
-
-        try {
-
-            if (userName == null || password == null)
-                throw new BadRequestException("usuario y password son requeridos");
-
-            //genera el token JWT
-            String authToken = authService.loginByCredentials(userName, password);
-
-            HttpBodyResponse data = new HttpBodyResponse.Builder()
-                    .message("usuario autenticado")
-                    .data(authToken)
-                    .userFriendlyMessage("login exitoso")
-                    .build();
-
-            return ResponseEntity
-                    .status(data.getStatusCode())
-                    .body(data);
-
-        } catch (BadRequestException e) {
-            return responseFactory.badRequest(e.getMessage());
-        } catch (NotFoundException e) {
-            return responseFactory.errorNotFound("Recurso no encontrado");
-        } catch (UnauthorizedException e) {
-            return responseFactory.unauthorizedError();
-        } catch (Exception e) {
-            return responseFactory.internalServerError();
-        }
+    public ResponseEntity<Object> loginByCredentials(@Valid @RequestBody AuthDTO authDTO)
+            throws UnauthorizedException, TooManyRequestsException {
+        String authToken = authService.loginByCredentials(authDTO.getUserName(), authDTO.getPassword());
+        return responseFactory.ok("usuario autenticado", authToken);
     }
 
     @PostMapping("/registracion")
-    public ResponseEntity<Object> createUsuario(@RequestBody UsuarioEmpresaDTO usuarioEmpresaDTO) {
-        try {
-            UsuarioEmpresa usuarioEmpresa = usuarioEmpresaService.crearUsuarioEmpresa(usuarioEmpresaDTO);
-
-
-            HttpBodyResponse data = new HttpBodyResponse.Builder()
-                    .message("Se ha registrado el usuario")
-                    .status("Success")
-                    .statusCode(200)
-                    .userFriendlyMessage("Se ha registrado el usuario")
-                    .data(usuarioEmpresaMapper.toDTO(usuarioEmpresa))
-                    .build();
-
-            return ResponseEntity
-                    .status(data.getStatusCode())
-                    .body(data);
-
-        } catch (BadRequestException e) {
-            return responseFactory.badRequest(e.getMessage());
-        } catch (DuplicateUserException e) {
-            return responseFactory.duplicateUserError();
-        } catch (Exception e) {
-            log.error("Error inesperado al registrar usuario", e);
-            return responseFactory.internalServerError();
-        }
+    public ResponseEntity<Object> createUsuario(@Valid @RequestBody UsuarioRegistroRequest request)
+            throws BadRequestException, DuplicateUserException {
+        UsuarioEmpresa usuarioEmpresa = usuarioEmpresaService.crearUsuarioEmpresa(request);
+        return responseFactory.created("Se ha registrado el usuario", usuarioEmpresaMapper.toDTO(usuarioEmpresa));
     }
 
     @PutMapping("/usuarios/{id}")
-    public ResponseEntity<Object> updateUsuario(@PathVariable Long id, @RequestBody UsuarioEmpresaDTO usuario) {
-        try {
-            UsuarioEmpresa usuarioEmpresa = usuarioEmpresaService.getUsuarioEmpresaByIdEntity(id);
-
-            UsuarioEmpresaDTO usuarioActualizado = usuarioEmpresaService.updateUsuarioEmpresa(usuarioEmpresa, usuario);
-
-            HttpBodyResponse data = new HttpBodyResponse.Builder()
-                    .message("Usuario actualizado con éxito")
-                    .data(usuarioActualizado)
-                    .build();
-
-            return ResponseEntity.status(data.getStatusCode()).body(data);
-        } catch (BadRequestException e) {
-            return responseFactory.badRequest(e.getMessage());
-        } catch (NotFoundException e) {
-            return responseFactory.errorNotFound("Recurso no encontrado");
-        } catch (DuplicateUserException e) {
-            return responseFactory.duplicateUserError();
-        } catch (Exception e) {
-            log.error("Error inesperado al actualizar usuario", e);
-            return responseFactory.internalServerError();
-        }
+    public ResponseEntity<Object> updateUsuario(@PathVariable Long id, @Valid @RequestBody UsuarioActualizarRequest request)
+            throws ForbiddenException, BadRequestException, NotFoundException, DuplicateUserException {
+        UsuarioEmpresaDTO usuarioActualizado = usuarioEmpresaService.updateUsuarioEmpresa(id, request);
+        return responseFactory.ok("Usuario actualizado con éxito", usuarioActualizado);
     }
 
     @DeleteMapping("/usuarios/{id}")
-    public ResponseEntity<Object> deleteUsuario(@PathVariable Long id) {
-
-        try {
-            UsuarioEmpresa usuarioEliminado = usuarioEmpresaService.deleteUsuarioEmpresa(id);
-
-            HttpBodyResponse data = new HttpBodyResponse.Builder()
-                    .message("Usuario eliminado con éxito")
-                    .data(usuarioEliminado)
-                    .build();
-    
-            return ResponseEntity.status(data.getStatusCode()).body(data);
-        } catch (NotFoundException e) {
-            return responseFactory.errorNotFound("Recurso no encontrado");
-        } catch (Exception e) {
-            return responseFactory.internalServerError();
-        }
+    public ResponseEntity<Object> deleteUsuario(@PathVariable Long id) throws ForbiddenException, NotFoundException {
+        UsuarioEmpresa usuarioEliminado = usuarioEmpresaService.deleteUsuarioEmpresa(id);
+        return responseFactory.ok("Usuario eliminado con éxito", usuarioEmpresaMapper.toDTO(usuarioEliminado));
     }
 
     @PostMapping("/usuarios/{id}/fotoPerfil")
-    public ResponseEntity<Object> actualizarFotoPerfil(@PathVariable Long id, 
-                                                       @RequestParam("archivo") MultipartFile archivo) {
-        try {
-            // Actualizar la foto en el servicio
-            UsuarioEmpresa usuarioActualizado = usuarioEmpresaService.actualizarFotoPerfil(id, archivo);
-            // Convertir a DTO usando el mapper
-            UsuarioEmpresaDTO usuarioDTO = usuarioEmpresaMapper.toDTO(usuarioActualizado);
-            
-            // Construir la respuesta usando el builder de HttpBodyResponse
-            HttpBodyResponse response = new HttpBodyResponse.Builder()
-                    .message("Foto de perfil actualizada correctamente")
-                    .data(usuarioDTO)
-                    .build();
-            
-            return ResponseEntity.status(HttpStatus.OK).body(response);
-        } catch (NotFoundException e) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Usuario no encontrado");
-        } catch (IOException e) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Error al guardar el archivo: " + e.getMessage());
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Error inesperado: " + e.getMessage());
-        }
+    public ResponseEntity<Object> actualizarFotoPerfil(@PathVariable Long id, @RequestParam("archivo") MultipartFile archivo)
+            throws ForbiddenException, IOException, NotFoundException, BadRequestException {
+        UsuarioEmpresa usuarioActualizado = usuarioEmpresaService.actualizarFotoPerfil(id, archivo);
+        return responseFactory.ok("Foto de perfil actualizada correctamente", usuarioEmpresaMapper.toDTO(usuarioActualizado));
     }
 
 }

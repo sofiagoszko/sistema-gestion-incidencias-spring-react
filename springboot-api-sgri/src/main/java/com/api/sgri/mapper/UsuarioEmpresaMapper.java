@@ -3,6 +3,7 @@ package com.api.sgri.mapper;
 import org.springframework.stereotype.Component;
 
 import com.api.sgri.dto.UsuarioEmpresaDTO;
+import com.api.sgri.dto.UsuarioResumenDTO;
 import com.api.sgri.model.UsuarioEmpresa;
 
 @Component
@@ -24,6 +25,14 @@ public class UsuarioEmpresaMapper {
         dto.setDepartamento(usuarioEmpresa.getDepartamento());
         dto.setFotoPerfil(usuarioEmpresa.getFotoPerfil());
 
+        return dto;
+    }
+
+    public UsuarioResumenDTO toResumen(UsuarioEmpresa usuarioEmpresa) {
+        UsuarioResumenDTO dto = new UsuarioResumenDTO();
+        dto.setId(usuarioEmpresa.getId());
+        dto.setNombre(usuarioEmpresa.getNombre());
+        dto.setApellido(usuarioEmpresa.getApellido());
         return dto;
     }
 

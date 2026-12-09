@@ -1,34 +1,62 @@
 package com.api.sgri.service;
 
+import static com.api.sgri.config.Constantes.ESTADO_ABIERTO;
+import static com.api.sgri.config.Constantes.ESTADO_ASIGNADO;
+
 import java.io.IOException;
+import java.security.SecureRandom;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Collectors;
+import java.util.Set;
 
-
-import com.api.sgri.dto.RequerimientoDTO2;
-import com.api.sgri.mapper.RequerimientoMapper2;
-import com.api.sgri.model.*;
 import org.springframework.beans.factory.annotation.Autowired;
-
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.api.sgri.config.AppProperties;
+import com.api.sgri.dto.ArchivoDescarga;
+import com.api.sgri.dto.FiltroRequerimientos;
+import com.api.sgri.dto.PaginaDTO;
+import com.api.sgri.dto.RequerimientoActualizarRequest;
+import com.api.sgri.dto.RequerimientoCrearRequest;
 import com.api.sgri.dto.RequerimientoDTO;
+import com.api.sgri.exception.BadRequestException;
+import com.api.sgri.exception.ForbiddenException;
+import com.api.sgri.exception.ListFullException;
 import com.api.sgri.exception.NotFoundException;
 import com.api.sgri.mapper.RequerimientoMapper;
-
+import com.api.sgri.model.ArchivoAdjunto;
+import com.api.sgri.model.Requerimiento;
+import com.api.sgri.model.TipoRequerimiento;
+import com.api.sgri.model.UsuarioEmpresa;
+import com.api.sgri.repository.CategoriaTipoRepository;
 import com.api.sgri.repository.RequerimientoRepository;
+import com.api.sgri.repository.RequerimientoSpecifications;
 import com.api.sgri.repository.TipoRequerimientoRepository;
 import com.api.sgri.repository.UsuarioEmpresaRepository;
-
-
+import com.api.sgri.security.UsuarioActual;
 
 @Service
 public class RequerimientoService {
+
+    private static final long CODIGO_MINIMO = 1_000_000_000L;
+    private static final long CODIGO_LIMITE = 10_000_000_000L;
+    private static final Set<String> CAMPOS_ORDENABLES = Set.of("fechaHora", "prioridad", "estado", "codigo");
+    private static final Sort ORDEN_POR_DEFECTO = Sort.by(Sort.Direction.DESC, "fechaHora");
+    private static final Sort DESEMPATE = Sort.by(Sort.Direction.DESC, "id");
+    static final String ORDEN_NO_PERMITIDO = "Solo se puede ordenar por fechaHora, prioridad, estado o codigo";
+    static final String RANGO_INVALIDO = "La fecha desde debe ser anterior a la fecha hasta";
+
+    private final SecureRandom aleatorio = new SecureRandom();
+
     @Autowired
     private RequerimientoRepository requerimientoRepository;
 
@@ -39,134 +67,101 @@ public class RequerimientoService {
     private TipoRequerimientoRepository tipoRequerimientoRepository;
 
     @Autowired
-    private RequerimientoMapper requerimientoMapper;
-
+    private CategoriaTipoRepository categoriaTipoRepository;
 
     @Autowired
-    private RequerimientoMapper2 requerimientoMapper2;
+    private RequerimientoMapper requerimientoMapper;
 
     @Autowired
     private ArchivoAdjuntoService archivoAdjuntoService;
 
-    public Requerimiento crearRequerimiento(RequerimientoDTO dto, List<MultipartFile> archivos) throws NotFoundException, IOException, RuntimeException {
+    @Autowired
+    private AppProperties appProperties;
 
-        TipoRequerimiento tipoRequerimiento = tipoRequerimientoRepository.findById(dto.getTipoRequerimiento())
-                .orElseThrow(() -> new NotFoundException("Tipo de Requerimiento no encontrado"));
+    @Autowired
+    private UsuarioActual usuarioActual;
 
-        UsuarioEmpresa usuarioEmisor = usuarioEmpresaRepository.findById(dto.getUsuarioEmisor())
-                .orElseThrow(() -> new NotFoundException("Usuario Emisor no encontrado"));
+    @Transactional(rollbackFor = Exception.class)
+    public Requerimiento crearRequerimiento(RequerimientoCrearRequest request, List<MultipartFile> archivos)
+            throws NotFoundException, IOException, BadRequestException, ListFullException {
 
-        UsuarioEmpresa usuarioDestinatario = (dto.getUsuarioDestinatario() != null)
-                ? usuarioEmpresaRepository.findById(dto.getUsuarioDestinatario()).orElse(null)
-                : null;
+        TipoRequerimiento tipoRequerimiento = tipoRequerimientoRepository.findById(request.getTipoRequerimiento())
+                .orElseThrow(() -> new NotFoundException("Tipo de requerimiento no encontrado"));
 
-        Requerimiento requerimiento = requerimientoMapper.fromDTO(dto, tipoRequerimiento, usuarioEmisor, usuarioDestinatario, new ArrayList<>());
+        if (!categoriaTipoRepository.existsByDescripcionAndTipoRequerimiento_Id(request.getCategoriaTipo(), tipoRequerimiento.getId())) {
+            throw new BadRequestException("La categoría no corresponde al tipo de requerimiento");
+        }
 
-        if (archivos != null && !archivos.isEmpty() && archivos.size()<=5) {
+        UsuarioEmpresa usuarioEmisor = usuarioEmpresaRepository.findById(usuarioActual.id())
+                .orElseThrow(() -> new NotFoundException("Usuario no encontrado"));
+        UsuarioEmpresa usuarioDestinatario = buscarDestinatario(request.getUsuarioDestinatario());
+
+        Requerimiento requerimiento = requerimientoMapper.fromRequest(request, tipoRequerimiento, usuarioEmisor, usuarioDestinatario);
+        LocalDateTime ahora = FechaHoraServidor.ahora();
+        requerimiento.setFechaHora(FechaHoraServidor.formatear(ahora));
+        requerimiento.setEstado(usuarioDestinatario != null ? ESTADO_ASIGNADO : ESTADO_ABIERTO);
+        requerimiento.setCodigo(generarCodigo(tipoRequerimiento, ahora.getYear()));
+
+        if (archivos != null && !archivos.isEmpty()) {
+            verificarLimiteAdjuntos(0, archivos.size());
             List<ArchivoAdjunto> archivosAdjuntos = new ArrayList<>();
             for (MultipartFile archivo : archivos) {
-                String rutaArchivo = archivoAdjuntoService.guardarArchivo(archivo);
-                ArchivoAdjunto archivoAdjunto = new ArchivoAdjunto();
-                archivoAdjunto.setNombre(archivo.getOriginalFilename());
-                archivoAdjunto.setRuta(rutaArchivo);
-                archivoAdjunto.setRequerimiento(requerimiento);
-                archivosAdjuntos.add(archivoAdjunto);
+                archivosAdjuntos.add(archivoAdjuntoService.crear(archivo, requerimiento));
             }
             requerimiento.setArchivosAdjuntos(archivosAdjuntos);
-        }else if (archivos != null && archivos.size()>5) {
-            throw new RuntimeException("No se pueden adjuntar más de 5 archivos.");
         }
 
         return requerimientoRepository.save(requerimiento);
     }
 
-    public List<RequerimientoDTO2> obtenerRequerimientos2() {
-        return requerimientoRepository.findAll().stream()
-                .map(requerimientoMapper2::toDTO)
-                .collect(Collectors.toList());
-    }
+    @Transactional(readOnly = true)
+    public PaginaDTO<RequerimientoDTO> buscarRequerimientos(FiltroRequerimientos filtro, Pageable pageable)
+            throws BadRequestException {
+        if (filtro.desde() != null && filtro.hasta() != null && !filtro.desde().isBefore(filtro.hasta())) {
+            throw new BadRequestException(RANGO_INVALIDO);
+        }
+        Pageable paginado = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), ordenValidado(pageable.getSort()));
 
-    public List<RequerimientoDTO> obtenerRequerimientos() {
-        return requerimientoRepository.findAll().stream()
-                .map(requerimientoMapper::toDTO)
-                .collect(Collectors.toList());
+        Specification<Requerimiento> especificacion = Specification.allOf(
+                RequerimientoSpecifications.conEstado(filtro.estado()),
+                RequerimientoSpecifications.conTipo(filtro.tipo()),
+                RequerimientoSpecifications.conCategoria(filtro.categoria()),
+                RequerimientoSpecifications.conEmisor(filtro.emisor()),
+                RequerimientoSpecifications.conDestinatario(filtro.destinatario()),
+                RequerimientoSpecifications.desde(fechaHoraServidor(filtro.desde())),
+                RequerimientoSpecifications.antesDe(fechaHoraServidor(filtro.hasta())));
+
+        return PaginaDTO.de(requerimientoRepository.findAll(especificacion, paginado).map(requerimientoMapper::toDTO));
     }
 
     public Requerimiento obtenerRequerimientoPorId(Long id) throws NotFoundException {
-        Requerimiento requerimiento = requerimientoRepository.findById(id)
+        return requerimientoRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("Requerimiento no encontrado"));
-        return requerimiento;
     }
 
-    public List<RequerimientoDTO> obtenerRequerimientosPorIdUsuario(Long id) throws NotFoundException {
-        return requerimientoRepository.findByUsuarioDestinatario_Id(id).stream()
-        .map(requerimientoMapper::toDTO)
-        .collect(Collectors.toList());
-    }
+    public RequerimientoDTO actualizarRequerimiento(Long id, RequerimientoActualizarRequest request)
+            throws NotFoundException, ForbiddenException, BadRequestException {
+        Requerimiento requerimiento = obtenerRequerimientoPorId(id);
+        verificarParte(requerimiento);
 
-    public List<RequerimientoDTO2> obtenerRequerimientosPorIdUsuario2(Long id) throws NotFoundException {
-        return requerimientoRepository.findByUsuarioDestinatario_Id(id).stream()
-                .map(requerimientoMapper2::toDTO)
-                .collect(Collectors.toList());
-    }
-
-
-    public List<RequerimientoDTO> obtenerRequerimientosPorIdUsuarioEmisor(Long id) throws NotFoundException {
-        return requerimientoRepository.findByUsuarioEmisor_Id(id).stream()
-        .map(requerimientoMapper::toDTO)
-        .collect(Collectors.toList());
-    }
-
-    public List<RequerimientoDTO2> obtenerRequerimientosPorIdUsuarioEmisor2(Long id) throws NotFoundException {
-        return requerimientoRepository.findByUsuarioEmisor_Id(id).stream()
-                .map(requerimientoMapper2::toDTO)
-                .collect(Collectors.toList());
-    }
-
-    public RequerimientoDTO updateRequerimiento(Requerimiento requerimiento, RequerimientoDTO requerimientoDTO) throws NotFoundException {
-        requerimiento.setAsunto(requerimientoDTO.getAsunto());
-        requerimiento.setDescripcion(requerimientoDTO.getDescripcion());
-        requerimiento.setEstado(requerimientoDTO.getEstado());
-        requerimiento.setFechaHora(requerimientoDTO.getFechaHora());
-        requerimiento.setPrioridad(requerimientoDTO.getPrioridad());
-        requerimiento.setCategoria(requerimientoDTO.getCategoriaTipo());
-
-        TipoRequerimiento tipoRequerimiento = tipoRequerimientoRepository.findById(requerimientoDTO.getTipoRequerimiento())
-                .orElseThrow(() -> new NotFoundException("Tipo de Requerimiento no encontrado"));
-        requerimiento.setTipoRequerimiento(tipoRequerimiento);
-
-        UsuarioEmpresa usuarioEmisor = usuarioEmpresaRepository.findById(requerimientoDTO.getUsuarioEmisor())
-                .orElseThrow(() -> new NotFoundException("Usuario Emisor no encontrado"));
-        requerimiento.setUsuarioEmisor(usuarioEmisor);
-
-        UsuarioEmpresa usuarioDestinatario = requerimientoDTO.getUsuarioDestinatario() != null ? usuarioEmpresaRepository.findById(requerimientoDTO.getUsuarioDestinatario()).orElse(null) : null;
+        UsuarioEmpresa usuarioDestinatario = buscarDestinatario(request.getUsuarioDestinatario());
+        boolean pasaAAsignado = usuarioDestinatario != null && ESTADO_ABIERTO.equals(request.getEstado());
+        requerimiento.setEstado(pasaAAsignado ? ESTADO_ASIGNADO : request.getEstado());
         requerimiento.setUsuarioDestinatario(usuarioDestinatario);
 
-        if (requerimientoDTO.getCodigo() != null) {
-            requerimiento.setCodigo(requerimientoDTO.getCodigo());
-        }
-
-        requerimiento = requerimientoRepository.save(requerimiento);
-        return requerimientoMapper.toDTO(requerimiento);
+        return requerimientoMapper.toDTO(requerimientoRepository.save(requerimiento));
     }
 
-
-    public List<ArchivoAdjunto> adjuntarArchivos(Long requerimientoId, List<MultipartFile> archivos) throws IOException {
-        Requerimiento requerimiento = requerimientoRepository.findById(requerimientoId)
-                .orElseThrow(() -> new RuntimeException("Requerimiento no encontrado"));
-
-        if (archivos.size() > 5) {
-            throw new RuntimeException("No se pueden adjuntar más de 5 archivos.");
-        }
+    @Transactional(rollbackFor = Exception.class)
+    public List<ArchivoAdjunto> adjuntarArchivos(Long requerimientoId, List<MultipartFile> archivos)
+            throws NotFoundException, ForbiddenException, IOException, BadRequestException, ListFullException {
+        Requerimiento requerimiento = obtenerRequerimientoPorId(requerimientoId);
+        verificarParte(requerimiento);
+        verificarLimiteAdjuntos(requerimiento.getArchivosAdjuntos().size(), archivos.size());
 
         List<ArchivoAdjunto> archivosCargados = new ArrayList<>();
         for (MultipartFile archivo : archivos) {
-            String rutaArchivo = archivoAdjuntoService.guardarArchivo(archivo);
-            ArchivoAdjunto archivoAdjunto = new ArchivoAdjunto();
-            archivoAdjunto.setNombre(archivo.getOriginalFilename());
-            archivoAdjunto.setRuta(rutaArchivo);
-            archivoAdjunto.setRequerimiento(requerimiento);
-
+            ArchivoAdjunto archivoAdjunto = archivoAdjuntoService.crear(archivo, requerimiento);
             archivosCargados.add(archivoAdjunto);
             requerimiento.getArchivosAdjuntos().add(archivoAdjunto);
         }
@@ -175,17 +170,68 @@ public class RequerimientoService {
         return archivosCargados;
     }
 
-    public ArchivoAdjunto getArchivoAdjuntoById(Long requerimientoId, Long archivoId) throws NotFoundException {
-        Requerimiento requerimiento = requerimientoRepository.findById(requerimientoId)
-                .orElseThrow(() -> new RuntimeException("Requerimiento no encontrado"));
-
-        return archivoAdjuntoService.getArchivoAdjuntoById(archivoId);
+    public ArchivoAdjunto obtenerArchivoAdjunto(Long requerimientoId, Long archivoId) throws NotFoundException {
+        return archivoAdjuntoService.obtenerDeRequerimiento(archivoId, requerimientoId);
     }
 
-    public ArchivoAdjunto deleteArchivoComentarioById(Long requerimientoId, Long archivoId) throws NotFoundException {
-        Requerimiento requerimiento = requerimientoRepository.findById(requerimientoId)
-                .orElseThrow(() -> new RuntimeException("Requerimiento no encontrado"));
+    public ArchivoDescarga descargarArchivoAdjunto(Long requerimientoId, Long archivoId) throws NotFoundException {
+        return archivoAdjuntoService.descargar(obtenerArchivoAdjunto(requerimientoId, archivoId));
+    }
 
-        return archivoAdjuntoService.deleteArchivoAdjuntoById(archivoId);
+    @Transactional(rollbackFor = Exception.class)
+    public ArchivoAdjunto eliminarArchivoAdjunto(Long requerimientoId, Long archivoId)
+            throws NotFoundException, ForbiddenException {
+        verificarParte(obtenerRequerimientoPorId(requerimientoId));
+        return archivoAdjuntoService.eliminar(archivoAdjuntoService.obtenerDeRequerimiento(archivoId, requerimientoId));
+    }
+
+    public void verificarParte(Requerimiento requerimiento) throws ForbiddenException {
+        Long id = usuarioActual.id();
+        boolean esEmisor = id.equals(requerimiento.getUsuarioEmisor().getId());
+        boolean esDestinatario = requerimiento.getUsuarioDestinatario() != null
+                && id.equals(requerimiento.getUsuarioDestinatario().getId());
+        if (!esEmisor && !esDestinatario) {
+            throw new ForbiddenException("Solo el emisor o el destinatario pueden modificar el requerimiento");
+        }
+    }
+
+    private static Sort ordenValidado(Sort pedido) throws BadRequestException {
+        if (pedido.isUnsorted()) {
+            return ORDEN_POR_DEFECTO.and(DESEMPATE);
+        }
+        for (Sort.Order orden : pedido) {
+            if (!CAMPOS_ORDENABLES.contains(orden.getProperty())) {
+                throw new BadRequestException(ORDEN_NO_PERMITIDO);
+            }
+        }
+        return pedido.and(DESEMPATE);
+    }
+
+    private static String fechaHoraServidor(Instant instante) {
+        return instante == null ? null : FechaHoraServidor.formatear(LocalDateTime.ofInstant(instante, ZoneOffset.UTC));
+    }
+
+    private UsuarioEmpresa buscarDestinatario(Long usuarioDestinatarioId) throws BadRequestException {
+        if (usuarioDestinatarioId == null) {
+            return null;
+        }
+        return usuarioEmpresaRepository.findById(usuarioDestinatarioId)
+                .orElseThrow(() -> new BadRequestException("El usuario destinatario no existe"));
+    }
+
+    private String generarCodigo(TipoRequerimiento tipoRequerimiento, int anio) {
+        String codigo;
+        do {
+            codigo = String.format("%s_%d_%d", tipoRequerimiento.getCodigo(), anio,
+                    aleatorio.nextLong(CODIGO_MINIMO, CODIGO_LIMITE));
+        } while (requerimientoRepository.existsByCodigo(codigo));
+        return codigo;
+    }
+
+    private void verificarLimiteAdjuntos(int existentes, int nuevos) throws ListFullException {
+        int maximo = appProperties.adjuntos().maxPorEntidad();
+        if (existentes + nuevos > maximo) {
+            throw new ListFullException("No se pueden adjuntar más de " + maximo + " archivos por requerimiento");
+        }
     }
 }

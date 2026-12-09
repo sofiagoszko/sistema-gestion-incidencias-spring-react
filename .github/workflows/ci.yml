@@ -108,6 +108,39 @@ jobs:
       - run: npm run build
       - run: npm audit --audit-level=high
 
+  scripts:
+    name: scripts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - name: Tests del cálculo de versión
+        run: node --test scripts/release/version.test.mjs
+
+  convenciones:
+    name: convenciones
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - name: Validar los commits y el título del PR
+        env:
+          RANGO: origin/${{ github.base_ref }}..${{ github.event.pull_request.head.sha }}
+          TITULO_PR: ${{ github.event.pull_request.title }}
+        run: node scripts/release/version.mjs --validar "$RANGO"
+
   docker:
     name: docker (${{ matrix.imagen }})
     runs-on: ubuntu-24.04
@@ -136,13 +169,18 @@ jobs:
   ci-requerido:
     name: ci-requerido
     if: always()
-    needs: [backend, backend-integracion, frontend, docker]
+    needs: [backend, backend-integracion, frontend, scripts, convenciones, docker]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: Verificar el resultado de todos los jobs
         env:
           RESULTADOS: ${{ toJSON(needs) }}
+          EVENTO: ${{ github.event_name }}
         run: |
           echo "$RESULTADOS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
-          echo "$RESULTADOS" | jq -e 'all(.[]; .result == "success")' > /dev/null
+          echo "$RESULTADOS" | jq -e --arg evento "$EVENTO" '
+            all(to_entries[];
+              .value.result == "success"
+              or (.key == "convenciones" and $evento != "pull_request" and .value.result == "skipped"))
+          ' > /dev/null

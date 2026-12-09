@@ -3,6 +3,7 @@ import { Comentario as ComentarioInterface } from "../types/Comentario";
 import { Download } from "lucide-react";
 import { toast } from "react-toastify";
 import { descargarArchivo } from "../utils/apiClient";
+import { formatearFecha } from "../utils/fechas";
 import { mensajeDeError } from "../utils/mensajeError";
 
 interface ComentarioProps {
@@ -19,9 +20,7 @@ const Comentario = ({ comentario }: ComentarioProps) => {
     >
       <div className="d-flex items-center justify-content-between w-100">
         <p className="mb-0 fw-semibold">
-          {`${comentario.usuarioEmisorComentario.nombre} ${comentario.usuarioEmisorComentario.apellido}  - ${new Date(
-            comentario.fecha_hora
-          ).toLocaleDateString()} ${comentario.asunto}`}
+          {`${comentario.usuarioEmisorComentario.nombre} ${comentario.usuarioEmisorComentario.apellido}  - ${formatearFecha(comentario.fecha_hora)} ${comentario.asunto}`}
         </p>
         <button
           className="btn"

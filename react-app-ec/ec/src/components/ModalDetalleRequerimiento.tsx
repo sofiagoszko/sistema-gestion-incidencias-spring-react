@@ -2,6 +2,7 @@ import { FormEvent, useRef, useState } from "react";
 import { Requerimiento } from "../types/Requerimiento";
 import ColoresEstado from "../utils/ColoresEstado";
 import { apiClient, descargarArchivo } from "../utils/apiClient";
+import { formatearFecha } from "../utils/fechas";
 import { useAuth } from "../utils/AuthContext";
 import { mensajeDeError } from "../utils/mensajeError";
 import { toast } from "react-toastify";
@@ -181,7 +182,7 @@ const ModalDetalleRequerimiento = ({
                     <p>
                       <b>Fecha y hora de emisión</b>
                       <br />
-                      {new Date(requerimiento.fechaHora).toLocaleDateString()}
+                      {formatearFecha(requerimiento.fechaHora)}
                     </p>
                   </div>
                 </div>

@@ -21,7 +21,7 @@ Lo desarrolla el grupo G03 de la materia Diseño de Sistemas de Información (20
 | API | Java 21, Spring Boot 3.3 (Web, Security, Data JPA, Validation y Actuator), JWT, Bucket4j y Maven Wrapper |
 | Base de datos | MySQL 8 |
 | Front | React 18 con TypeScript, Vite 7, React Router 7, Axios, Bootstrap 5, SweetAlert2 y React Toastify |
-| Entrega | Docker (Temurin 21 y nginx sin root), GitHub Actions y Dependabot |
+| Entrega | Docker (Temurin 21 y nginx sin root) y GitHub Actions |
 
 ## Estructura del repositorio
 
@@ -30,7 +30,7 @@ springboot-api-sgri/   API REST: controller, service, repository, model, dto, ma
 react-app-ec/ec/       Front: pages, components, hooks, types y utils, más el Dockerfile con nginx
 scripts/release/       Cálculo de la versión y de las notas de cada release
 docs/                  CI, CD, configuración de GitHub, Docker y seguridad
-.github/               Workflows de CI y CD, y configuración de Dependabot
+.github/               Workflows de CI y CD
 ```
 
 ## Desarrollo local

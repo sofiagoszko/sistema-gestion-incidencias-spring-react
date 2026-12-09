@@ -22,7 +22,7 @@ El workflow está en `.github/workflows/ci.yml`. Se ejecuta en cada pull request
 
 `ci-requerido` es el único check que hay que marcar como obligatorio en GitHub: depende de todos los demás, así que agregar o renombrar un job no obliga a cambiar la configuración de la rama, solo la lista `needs` del gate.
 
-Los jobs corren en `ubuntu-24.04`. Solo se usan acciones oficiales (`actions/checkout`, `actions/setup-java` y `actions/setup-node`), fijadas por SHA con la versión como comentario; Dependabot las actualiza. Cada SHA se verificó contra el tag publicado y la última release estable de la acción.
+Los jobs corren en `ubuntu-24.04`. Solo se usan acciones oficiales (`actions/checkout`, `actions/setup-java` y `actions/setup-node`), fijadas por SHA con la versión como comentario. Cada SHA se verificó contra el tag publicado y la última release estable de la acción. Para actualizar una acción, tomar el SHA del tag de su nueva release y reemplazar el SHA y el comentario en `ci.yml` y `release.yml`.
 
 ## Convención de commits
 
@@ -62,7 +62,9 @@ El check `ci-requerido` aparece en el buscador del ruleset recién después de l
 
 ## Dependencias
 
-`.github/dependabot.yml` revisa una vez por semana las dependencias de Maven y npm, las acciones de GitHub y las imágenes base de los dos Dockerfiles. Las actualizaciones menores y de parche de Maven y npm llegan agrupadas en un solo PR por ecosistema; las mayores llegan por separado. Los commits usan los prefijos `build(deps)` y `ci(deps)` para seguir Conventional Commits. Cada PR de Dependabot pasa por el mismo CI que cualquier otro cambio y se revisa antes de integrarlo; no se integra automáticamente. Las alertas de seguridad de Dependabot siguen activas en el repositorio.
+Las dependencias no se actualizan automáticamente. Las alertas de Dependabot siguen activas en el repositorio (*Security > Dependabot alerts*): avisan cuando una dependencia de Maven o npm tiene una vulnerabilidad conocida, sin abrir pull requests. Además, el job `frontend` falla si `npm audit` encuentra vulnerabilidades altas o críticas.
+
+Las actualizaciones de dependencias, acciones e imágenes base se hacen a mano en una rama `feature/*`, con commits `build(deps): ...` o `ci(deps): ...`, y pasan por el mismo CI que cualquier otro cambio. Una actualización de versión mayor (Spring Boot, React, Vite, Java o Node) es una migración y se planifica aparte.
 
 ## Evidencia local del 8 de diciembre de 2026
 
@@ -70,7 +72,7 @@ Comandos del CI: `backend` ejecutó 127 tests unitarios sin fallas y empaquetó 
 
 `scripts` ejecutó 27 tests sin fallas en Windows (Node 24.21, Git 2.44) y en Linux dentro de `node:24-alpine` (Node 24.23, Git 2.56); incluyen un repositorio Git temporal con tags, ramas y merges. `convenciones` aprobó los 14 commits del rango `origin/main..HEAD` de la rama `feature/revision-seguridad` con un título de PR válido, y falló con un título fuera de la convención y con un rango que incluye commits antiguos sin formato.
 
-Workflow: los YAML de `ci.yml`, `release.yml` y `dependabot.yml` se parsearon con PyYAML; todos los checkouts usan `persist-credentials: false`, todas las acciones están fijadas por SHA (`actions/checkout` v7.0.1, `actions/setup-java` v6.3.0 y `actions/setup-node` v7.2.0), ningún `run` interpola expresiones y el gate depende de todos los demás jobs. La expresión del gate se probó con `jq` 1.7.1 en 9 casos: aprueba con todos los resultados en `success` y con `convenciones` omitido en un push o una ejecución manual; falla con cualquier `failure`, `cancelled` u otro job omitido, y con `convenciones` omitido o fallido en un pull request.
+Workflow: los YAML de `ci.yml` y `release.yml` se parsearon con PyYAML; todos los checkouts usan `persist-credentials: false`, todas las acciones están fijadas por SHA (`actions/checkout` v7.0.1, `actions/setup-java` v6.3.0 y `actions/setup-node` v7.2.0), ningún `run` interpola expresiones y el gate depende de todos los demás jobs. La expresión del gate se probó con `jq` 1.7.1 en 9 casos: aprueba con todos los resultados en `success` y con `convenciones` omitido en un push o una ejecución manual; falla con cualquier `failure`, `cancelled` u otro job omitido, y con `convenciones` omitido o fallido en un pull request.
 
 Hallazgos corregidos durante la validación: `excludedGroups` estaba fijo en la configuración de surefire, así que `-Dgroups=integracion -DexcludedGroups=` ejecutaba 0 tests y terminaba en verde; se reemplazó por el perfil `integracion` y por la verificación del conteo. `sh mvnw` fallaba dentro de Docker por la ruta del wrapper; se usa `sh ./mvnw`.
 

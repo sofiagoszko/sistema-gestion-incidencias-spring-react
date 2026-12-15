@@ -92,6 +92,26 @@ class AuthServiceTest {
         verify(passwordEncoder, never()).matches("Segura#2026", "hash-real");
     }
 
+    @Test
+    void lasVariantesDelNombreQueLleganALaMismaCuentaCompartenElLimite() {
+        when(usuarioEmpresaService.getUsuarioEmpresaByUserName(anyString())).thenReturn(usuario());
+        intentarLogin("aperez", "incorrecta");
+        intentarLogin("apérez", "incorrecta");
+        intentarLogin("àperez", "incorrecta");
+
+        assertThat(intentarLogin("APÉREZ", "incorrecta")).isInstanceOf(TooManyRequestsException.class);
+    }
+
+    @Test
+    void unUsuarioInexistenteSeBloqueaIgualQueUnoExistente() {
+        when(usuarioEmpresaService.getUsuarioEmpresaByUserName(anyString())).thenReturn(null);
+        intentarLogin("noexiste", "incorrecta");
+        intentarLogin("noéxiste", "incorrecta");
+        intentarLogin("NOEXISTE", "incorrecta");
+
+        assertThat(intentarLogin("noexiste", "incorrecta")).isInstanceOf(TooManyRequestsException.class);
+    }
+
     private Throwable intentarLogin(String userName, String password) {
         return catchThrowable(() -> authService.loginByCredentials(userName, password));
     }

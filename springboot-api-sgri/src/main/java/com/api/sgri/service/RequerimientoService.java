@@ -22,13 +22,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
-import com.api.sgri.config.AppProperties;
 import com.api.sgri.dto.ArchivoDescarga;
 import com.api.sgri.dto.FiltroRequerimientos;
 import com.api.sgri.dto.PaginaDTO;
 import com.api.sgri.dto.RequerimientoActualizarRequest;
 import com.api.sgri.dto.RequerimientoCrearRequest;
 import com.api.sgri.dto.RequerimientoDTO;
+import com.api.sgri.dto.RequerimientoListadoDTO;
 import com.api.sgri.dto.ResumenDTO;
 import com.api.sgri.exception.BadRequestException;
 import com.api.sgri.exception.ForbiddenException;
@@ -51,10 +51,11 @@ public class RequerimientoService {
 
     private static final long CODIGO_MINIMO = 1_000_000_000L;
     private static final long CODIGO_LIMITE = 10_000_000_000L;
-    private static final Set<String> CAMPOS_ORDENABLES = Set.of("fechaHora", "prioridad", "estado", "codigo");
+    private static final Set<String> CAMPOS_ORDENABLES = Set.of("fechaHora", "estado", "codigo");
     private static final Sort ORDEN_POR_DEFECTO = Sort.by(Sort.Direction.DESC, "fechaHora");
     private static final Sort DESEMPATE = Sort.by(Sort.Direction.DESC, "id");
-    static final String ORDEN_NO_PERMITIDO = "Solo se puede ordenar por fechaHora, prioridad, estado o codigo";
+    static final String ORDEN_NO_PERMITIDO = "Solo se puede ordenar por fechaHora, estado o codigo";
+    static final String ASIGNADO_SIN_DESTINATARIO = "Un requerimiento asignado necesita un destinatario";
     static final String RANGO_INVALIDO = "La fecha desde debe ser anterior a la fecha hasta";
 
     private final SecureRandom aleatorio = new SecureRandom();
@@ -78,7 +79,7 @@ public class RequerimientoService {
     private ArchivoAdjuntoService archivoAdjuntoService;
 
     @Autowired
-    private AppProperties appProperties;
+    private LimiteAdjuntos limiteAdjuntos;
 
     @Autowired
     private UsuarioActual usuarioActual;
@@ -105,7 +106,7 @@ public class RequerimientoService {
         requerimiento.setCodigo(generarCodigo(tipoRequerimiento, ahora.getYear()));
 
         if (archivos != null && !archivos.isEmpty()) {
-            verificarLimiteAdjuntos(0, archivos.size());
+            limiteAdjuntos.verificar(0, archivos.size());
             List<ArchivoAdjunto> archivosAdjuntos = new ArrayList<>();
             for (MultipartFile archivo : archivos) {
                 archivosAdjuntos.add(archivoAdjuntoService.crear(archivo, requerimiento));
@@ -117,7 +118,7 @@ public class RequerimientoService {
     }
 
     @Transactional(readOnly = true)
-    public PaginaDTO<RequerimientoDTO> buscarRequerimientos(FiltroRequerimientos filtro, Pageable pageable)
+    public PaginaDTO<RequerimientoListadoDTO> buscarRequerimientos(FiltroRequerimientos filtro, Pageable pageable)
             throws BadRequestException {
         if (filtro.desde() != null && filtro.hasta() != null && !filtro.desde().isBefore(filtro.hasta())) {
             throw new BadRequestException(RANGO_INVALIDO);
@@ -134,7 +135,7 @@ public class RequerimientoService {
                 RequerimientoSpecifications.desde(fechaHoraServidor(filtro.desde())),
                 RequerimientoSpecifications.antesDe(fechaHoraServidor(filtro.hasta())));
 
-        return PaginaDTO.de(requerimientoRepository.findAll(especificacion, paginado).map(requerimientoMapper::toDTO));
+        return PaginaDTO.de(requerimientoRepository.findAll(especificacion, paginado).map(requerimientoMapper::toListado));
     }
 
     @Transactional(readOnly = true)
@@ -163,6 +164,9 @@ public class RequerimientoService {
         verificarParte(requerimiento);
 
         UsuarioEmpresa usuarioDestinatario = buscarDestinatario(request.getUsuarioDestinatario());
+        if (usuarioDestinatario == null && ESTADO_ASIGNADO.equals(request.getEstado())) {
+            throw new BadRequestException(ASIGNADO_SIN_DESTINATARIO);
+        }
         boolean pasaAAsignado = usuarioDestinatario != null && ESTADO_ABIERTO.equals(request.getEstado());
         requerimiento.setEstado(pasaAAsignado ? ESTADO_ASIGNADO : request.getEstado());
         requerimiento.setUsuarioDestinatario(usuarioDestinatario);
@@ -175,7 +179,7 @@ public class RequerimientoService {
             throws NotFoundException, ForbiddenException, IOException, BadRequestException, ListFullException {
         Requerimiento requerimiento = obtenerRequerimientoPorId(requerimientoId);
         verificarParte(requerimiento);
-        verificarLimiteAdjuntos(requerimiento.getArchivosAdjuntos().size(), archivos.size());
+        limiteAdjuntos.verificar(requerimiento.getArchivosAdjuntos().size(), archivos.size());
 
         List<ArchivoAdjunto> archivosCargados = new ArrayList<>();
         for (MultipartFile archivo : archivos) {
@@ -248,12 +252,5 @@ public class RequerimientoService {
                     aleatorio.nextLong(CODIGO_MINIMO, CODIGO_LIMITE));
         } while (requerimientoRepository.existsByCodigo(codigo));
         return codigo;
-    }
-
-    private void verificarLimiteAdjuntos(int existentes, int nuevos) throws ListFullException {
-        int maximo = appProperties.adjuntos().maxPorEntidad();
-        if (existentes + nuevos > maximo) {
-            throw new ListFullException("No se pueden adjuntar más de " + maximo + " archivos por requerimiento");
-        }
     }
 }

@@ -1,6 +1,7 @@
 package com.api.sgri.jwt;
 
 import java.io.IOException;
+import java.util.Date;
 import java.util.List;
 import java.util.Optional;
 
@@ -12,6 +13,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import com.api.sgri.response.ResponseFactory;
+import com.api.sgri.security.SesionesVigentes;
 import com.api.sgri.security.UsuarioAutenticado;
 
 import io.jsonwebtoken.Claims;
@@ -33,6 +35,9 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     @Autowired
     private ResponseFactory responseFactory;
 
+    @Autowired
+    private SesionesVigentes sesionesVigentes;
+
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
@@ -41,8 +46,9 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         if (header != null && header.startsWith(PREFIX)) {
             Optional<Claims> claims = jwtService.validar(header.substring(PREFIX.length()));
             Long id = claims.map(c -> c.get(JwtService.CLAIM_ID, Long.class)).orElse(null);
-            if (claims.isEmpty() || id == null) {
-                logger.debug("Token inválido o expirado");
+            Date emision = claims.map(Claims::getIssuedAt).orElse(null);
+            if (id == null || emision == null || !sesionesVigentes.estaVigente(id, emision.toInstant())) {
+                logger.debug("Token inválido, expirado o revocado");
                 responseFactory.escribir(response, responseFactory.sesionInvalida());
                 return;
             }

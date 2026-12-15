@@ -70,13 +70,7 @@ public class TipoRequerimientoController {
     @Operation(summary = "Agrega una categoría a un tipo (rol ADMIN)")
     public ResponseEntity<Object> createCategoria(@PathVariable Long id, @Valid @RequestBody CategoriaTipoDTO categoriaDTO)
             throws NotFoundException {
-        TipoRequerimiento tipoRequerimiento = tipoRequerimientoService.getTipoRequerimentoById(id);
-
-        CategoriaTipo categoria = new CategoriaTipo();
-        categoria.setDescripcion(categoriaDTO.getDescripcion());
-        categoria.setTipoRequerimiento(tipoRequerimiento);
-
-        CategoriaTipo categoriaCreada = tipoRequerimientoService.crearCategoriaTipo(categoria);
+        CategoriaTipo categoriaCreada = tipoRequerimientoService.crearCategoriaTipo(id, categoriaDTO);
         return responseFactory.created("Se ha agregado una nueva categoría", categoriaTipoMapper.toDTO(categoriaCreada));
     }
 

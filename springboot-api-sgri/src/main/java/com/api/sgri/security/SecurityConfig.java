@@ -41,6 +41,9 @@ public class SecurityConfig {
     private RateLimitFilter rateLimitFilter;
 
     @Autowired
+    private LimiteEscriturasFilter limiteEscriturasFilter;
+
+    @Autowired
     private ResponseFactory responseFactory;
 
     @Autowired
@@ -74,7 +77,8 @@ public class SecurityConfig {
                         .accessDeniedHandler((request, response, e) ->
                                 responseFactory.escribir(response, responseFactory.errorForbidden())))
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
-                .addFilterBefore(rateLimitFilter, JwtAuthFilter.class);
+                .addFilterBefore(rateLimitFilter, JwtAuthFilter.class)
+                .addFilterAfter(limiteEscriturasFilter, JwtAuthFilter.class);
 
         return http.build();
     }

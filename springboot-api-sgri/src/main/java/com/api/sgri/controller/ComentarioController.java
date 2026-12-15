@@ -3,8 +3,10 @@ package com.api.sgri.controller;
 import java.io.IOException;
 import java.util.List;
 
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.Resource;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -67,12 +69,9 @@ public class ComentarioController {
     }
 
     @GetMapping("comentario/usuario/{id}")
-    @Operation(summary = "Lista los comentarios de un usuario")
-    public ResponseEntity<Object> getComentariosByUsuarioEmisor(@PathVariable Long id) {
-        List<ComentarioDTO> comentariosDTO = comentarioService.getComentariosByUsuarioEmisor(id).stream()
-                .map(comentarioMapper::toDTO)
-                .toList();
-        return responseFactory.ok("Comentarios obtenidos con éxito", comentariosDTO);
+    @Operation(summary = "Lista los comentarios de un usuario con paginación")
+    public ResponseEntity<Object> getComentariosByUsuarioEmisor(@PathVariable Long id, @ParameterObject Pageable pageable) {
+        return responseFactory.ok("Comentarios obtenidos con éxito", comentarioService.getComentariosByUsuarioEmisor(id, pageable));
     }
 
     @PostMapping(value="{id}/comentario", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

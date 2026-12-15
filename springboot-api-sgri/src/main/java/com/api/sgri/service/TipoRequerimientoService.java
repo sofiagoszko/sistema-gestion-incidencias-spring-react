@@ -48,9 +48,9 @@ public class TipoRequerimientoService {
         return tipoRequerimiento;
     }
 
-    public CategoriaTipo crearCategoriaTipo(CategoriaTipo categoriaTipo){        
-        categoriaTipoRepository.save(categoriaTipo);
-        return categoriaTipo;
+    public CategoriaTipo crearCategoriaTipo(Long tipoRequerimientoId, CategoriaTipoDTO categoriaDTO) throws NotFoundException {
+        TipoRequerimiento tipoRequerimiento = getTipoRequerimentoById(tipoRequerimientoId);
+        return categoriaTipoRepository.save(new CategoriaTipo(categoriaDTO.getDescripcion(), tipoRequerimiento));
     }
 
 

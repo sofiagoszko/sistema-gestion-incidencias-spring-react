@@ -23,5 +23,5 @@ export const CARGOS: Opcion[] = [
   { valor: "Cargo 2", etiqueta: "Director" },
   { valor: "Cargo 3", etiqueta: "Jefe" },
   { valor: "Cargo 4", etiqueta: "Empleado" },
-  { valor: "Cargo 4", etiqueta: "Analista" },
+  { valor: "Cargo 5", etiqueta: "Analista" },
 ];

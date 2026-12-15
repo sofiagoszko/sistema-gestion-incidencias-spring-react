@@ -4,7 +4,7 @@ import Layout from "../components/Layout";
 import ModalDetalleRequerimiento from "../components/ModalDetalleRequerimiento";
 import { useRequerimientosPaginados } from "../hooks/useRequerimientosPaginados";
 import { useResumen } from "../hooks/useResumen";
-import type { Requerimiento } from "../types/Requerimiento";
+import type { RequerimientoListado } from "../types/Requerimiento";
 import { useAuth } from "../utils/AuthContext";
 import ColoresEstado from "../utils/ColoresEstado";
 import { formatearFecha } from "../utils/fechas";
@@ -40,7 +40,7 @@ const ResumenUsuario = ({ usuarioId }: { usuarioId: number }) => {
     prioridad: "Urgente",
     size: MAX_URGENTES,
   });
-  const [reqSeleccionado, setReqSeleccionado] = useState<Requerimiento | undefined>(undefined);
+  const [reqSeleccionado, setReqSeleccionado] = useState<RequerimientoListado | undefined>(undefined);
 
   const error = errorResumen ?? errorUrgentes;
 
@@ -137,8 +137,8 @@ const ResumenUsuario = ({ usuarioId }: { usuarioId: number }) => {
       {reqSeleccionado && (
         <ModalDetalleRequerimiento
           key={reqSeleccionado.id}
-          requerimiento={reqSeleccionado}
-          mostrarModal
+          requerimientoId={reqSeleccionado.id}
+          codigo={reqSeleccionado.codigo}
           closeModal={() => setReqSeleccionado(undefined)}
         />
       )}

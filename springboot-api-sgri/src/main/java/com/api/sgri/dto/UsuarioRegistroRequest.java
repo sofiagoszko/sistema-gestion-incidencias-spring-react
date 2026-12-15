@@ -15,7 +15,7 @@ import lombok.ToString;
 public class UsuarioRegistroRequest {
 
     static final String CAMPOS_OBLIGATORIOS = "Todos los campos son obligatorios";
-    static final String EMAIL_VALIDO = "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$";
+    static final String EMAIL_VALIDO = "^[^@\\s]{1,64}@[^@\\s]{1,189}\\.[^@\\s]{1,63}$";
     static final String MENSAJE_EMAIL_INVALIDO = "El email no tiene un formato válido";
 
     @NotBlank(message = CAMPOS_OBLIGATORIOS)

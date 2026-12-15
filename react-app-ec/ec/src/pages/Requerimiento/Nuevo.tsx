@@ -4,11 +4,14 @@ import Layout from "../../components/Layout";
 import "./Nuevo.css"; // Importa los estilos CSS
 import { toast } from "react-toastify";
 import { Categoria } from "../../types/Categoria";
+import { formDataConDatos, seleccionarAdjuntos } from "../../utils/adjuntos";
 import { apiClient } from "../../utils/apiClient";
 import { mensajeDeError } from "../../utils/mensajeError";
 import { useTiposRequerimiento } from "../../hooks/useTiposRequerimiento";
 import { useUsuarios } from "../../hooks/useUsuarios";
-import { ACCEPT_ADJUNTOS, MAX_ADJUNTOS, PRIORIDADES } from "../../utils/constantes";
+import { ACCEPT_ADJUNTOS, PRIORIDADES } from "../../utils/constantes";
+
+const DEMORA_REDIRECCION_MS = 3000;
 
 const Nuevo = () => {
   const navigate = useNavigate();
@@ -22,40 +25,32 @@ const Nuevo = () => {
   const [asunto, setAsunto] = useState("");
   const [descripcion, setDescripcion] = useState("");
   const [categoria, setCategoria] = useState<string>();
-  const [adjuntos, setAdjuntos] = useState<File[]>();
+  const [adjuntos, setAdjuntos] = useState<File[]>([]);
+  const [enviando, setEnviando] = useState(false);
 
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
-    const formData = new FormData();
-    formData.append(
-      "datos",
-      new Blob(
-        [
-          JSON.stringify({
-            asunto,
-            descripcion,
-            prioridad,
-            categoriaTipo: categoria,
-            tipoRequerimiento: tipo,
-            usuarioDestinatario: destinatario,
-          }),
-        ],
-        { type: "application/json" }
-      )
-    );
-    if (adjuntos)
-      adjuntos.forEach((file) => {
-        formData.append(`archivos`, file);
-      });
+    const datos = {
+      asunto,
+      descripcion,
+      prioridad,
+      categoriaTipo: categoria,
+      tipoRequerimiento: tipo,
+      usuarioDestinatario: destinatario,
+    };
 
+    setEnviando(true);
     apiClient
-      .post("/requerimiento/nuevo", formData)
+      .post("/requerimiento/nuevo", formDataConDatos(datos, adjuntos))
       .then(() => {
-        toast("Requerimiento creado con exito");
-        setTimeout(() => navigate("/home"), 3000);
+        toast("Requerimiento creado con éxito");
+        setTimeout(() => navigate("/home"), DEMORA_REDIRECCION_MS);
       })
-      .catch((error) => toast.error(mensajeDeError(error)));
+      .catch((error) => {
+        setEnviando(false);
+        toast.error(mensajeDeError(error));
+      });
   };
   return (
     <Layout>
@@ -188,11 +183,11 @@ const Nuevo = () => {
           </div>
           <div className="col-10">
             <div className="form-group">
-              <label htmlFor="prioridad">Descripción</label>
+              <label htmlFor="floatingTextarea">Descripción</label>
               <div className="form-floating">
                 <textarea
                   className="form-control textarea-lg"
-                  placeholder="Leave a comment here"
+                  placeholder="Descripción"
                   id="floatingTextarea"
                   onChange={(e) => setDescripcion(e.target.value)}
                 ></textarea>
@@ -214,9 +209,7 @@ const Nuevo = () => {
                 id="fileElem"
                 multiple
                 accept={ACCEPT_ADJUNTOS}
-                onChange={(e) => {
-                  setAdjuntos(Array.from(e.target.files ?? []).slice(0, MAX_ADJUNTOS));
-                }}
+                onChange={(e) => setAdjuntos(seleccionarAdjuntos(e.target.files))}
               />
               <label
                 htmlFor="fileElem"
@@ -227,15 +220,14 @@ const Nuevo = () => {
               </label>
             </div>
             <ul id="fileList" className="d-flex flex-column gap-2">
-              {adjuntos &&
-                adjuntos.map((file, indice) => (
-                  <li
-                    key={`${indice}-${file.name}`}
-                    className="w-100 bg-light border list-unstyled px-2 py-2 rounded-3"
-                  >
-                    {file.name}
-                  </li>
-                ))}
+              {adjuntos.map((file, indice) => (
+                <li
+                  key={`${indice}-${file.name}`}
+                  className="w-100 bg-light border list-unstyled px-2 py-2 rounded-3"
+                >
+                  {file.name}
+                </li>
+              ))}
             </ul>
           </div>
 
@@ -243,7 +235,7 @@ const Nuevo = () => {
             <Link to="/home" className="btn btn-secondary">
               Cancelar
             </Link>
-            <button type="submit" className="btn btn-success">
+            <button type="submit" className="btn btn-success" disabled={enviando}>
               Aceptar
             </button>
           </div>

@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -21,15 +22,19 @@ import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.util.ReflectionTestUtils;
 
+import com.api.sgri.config.PropiedadesDePrueba;
 import com.api.sgri.dto.UsuarioActualizarRequest;
 import com.api.sgri.dto.UsuarioRegistroRequest;
 import com.api.sgri.dto.UsuarioResumenDTO;
 import com.api.sgri.exception.BadRequestException;
 import com.api.sgri.exception.DuplicateUserException;
 import com.api.sgri.exception.ForbiddenException;
+import com.api.sgri.exception.TooManyRequestsException;
 import com.api.sgri.mapper.UsuarioEmpresaMapper;
 import com.api.sgri.model.ArchivoAdjunto;
 import com.api.sgri.model.ArchivoComentario;
@@ -38,6 +43,7 @@ import com.api.sgri.model.Comentario;
 import com.api.sgri.model.Requerimiento;
 import com.api.sgri.model.UsuarioEmpresa;
 import com.api.sgri.repository.UsuarioEmpresaRepository;
+import com.api.sgri.security.LimitesDeAcceso;
 import com.api.sgri.security.UsuarioActual;
 import com.api.sgri.service.AlmacenamientoArchivosService.ArchivoGuardado;
 
@@ -66,6 +72,11 @@ class UsuarioEmpresaServiceTest {
     @InjectMocks
     private UsuarioEmpresaService usuarioEmpresaService;
 
+    @BeforeEach
+    void setUp() {
+        ReflectionTestUtils.setField(usuarioEmpresaService, "limitesDeAcceso", new LimitesDeAcceso(PropiedadesDePrueba.crear()));
+    }
+
     private UsuarioRegistroRequest registroValido() {
         UsuarioRegistroRequest request = new UsuarioRegistroRequest();
         request.setNombre("Ana");
@@ -85,6 +96,11 @@ class UsuarioEmpresaServiceTest {
         request.setCargo("Analista");
         request.setDepartamento("Ventas");
         request.setPassword(password);
+        return request;
+    }
+
+    private static UsuarioActualizarRequest conPasswordActual(UsuarioActualizarRequest request, String passwordActual) {
+        request.setPasswordActual(passwordActual);
         return request;
     }
 
@@ -137,6 +153,7 @@ class UsuarioEmpresaServiceTest {
     @Test
     void registraUnUsuarioConLaPasswordHasheada() throws Exception {
         when(passwordEncoder.encode(PASSWORD_VALIDA)).thenReturn("hash");
+        when(usuarioEmpresaRepository.save(any())).thenAnswer(invocacion -> invocacion.getArgument(0));
 
         UsuarioEmpresa creado = usuarioEmpresaService.crearUsuarioEmpresa(registroValido());
 
@@ -201,21 +218,73 @@ class UsuarioEmpresaServiceTest {
     @Test
     void alActualizarSoloCambiaLosCamposEditables() throws Exception {
         UsuarioEmpresa existente = comoUsuarioPropio();
+        when(passwordEncoder.matches(PASSWORD_VALIDA, "hash-actual")).thenReturn(true);
 
-        usuarioEmpresaService.updateUsuarioEmpresa(ID_PROPIO, actualizacion("nueva@empresa.com", null));
+        usuarioEmpresaService.updateUsuarioEmpresa(ID_PROPIO, conPasswordActual(actualizacion("nueva@empresa.com", null), PASSWORD_VALIDA));
 
         assertThat(existente.getEmail()).isEqualTo("nueva@empresa.com");
         assertThat(existente.getUserName()).isEqualTo("aperez");
         assertThat(existente.getLegajo()).isEqualTo(1234);
         assertThat(existente.getNombre()).isEqualTo("Ana");
+        assertThat(existente.getTokensValidosDesde()).isNull();
+    }
+
+    @Test
+    void cambiarLaPasswordRevocaLosTokensAnteriores() throws Exception {
+        UsuarioEmpresa existente = comoUsuarioPropio();
+        when(passwordEncoder.matches(PASSWORD_VALIDA, "hash-actual")).thenReturn(true);
+        when(passwordEncoder.encode("Nueva#2026")).thenReturn("hash-nuevo");
+
+        usuarioEmpresaService.updateUsuarioEmpresa(ID_PROPIO, conPasswordActual(actualizacion("ana@empresa.com", "Nueva#2026"), PASSWORD_VALIDA));
+
+        assertThat(existente.getPassword()).isEqualTo("hash-nuevo");
+        assertThat(existente.getTokensValidosDesde()).isNotNull();
+    }
+
+    @Test
+    void cambiarElEmailOLaPasswordExigeLaPasswordActual() {
+        comoUsuarioPropio();
+
+        for (UsuarioActualizarRequest request : List.of(
+                actualizacion("nueva@empresa.com", null), actualizacion("ana@empresa.com", "Nueva#2026"))) {
+            assertThatThrownBy(() -> usuarioEmpresaService.updateUsuarioEmpresa(ID_PROPIO, request))
+                    .isInstanceOf(BadRequestException.class)
+                    .hasMessage(UsuarioEmpresaService.MENSAJE_PASSWORD_ACTUAL_REQUERIDA);
+        }
+        verify(usuarioEmpresaRepository, never()).save(any());
+    }
+
+    @Test
+    void variosIntentosConLaPasswordActualIncorrectaSeBloquean() {
+        comoUsuarioPropio();
+        UsuarioActualizarRequest request = conPasswordActual(actualizacion("nueva@empresa.com", null), "incorrecta");
+
+        for (int i = 0; i < 3; i++) {
+            assertThatThrownBy(() -> usuarioEmpresaService.updateUsuarioEmpresa(ID_PROPIO, request))
+                    .isInstanceOf(BadRequestException.class)
+                    .hasMessage(UsuarioEmpresaService.MENSAJE_PASSWORD_ACTUAL_INCORRECTA);
+        }
+        assertThatThrownBy(() -> usuarioEmpresaService.updateUsuarioEmpresa(ID_PROPIO, request))
+                .isInstanceOf(TooManyRequestsException.class);
+        verify(usuarioEmpresaRepository, never()).save(any());
+    }
+
+    @Test
+    void unDuplicadoSimultaneoSeInformaComoDuplicado() {
+        when(usuarioEmpresaRepository.save(any())).thenThrow(new DataIntegrityViolationException("uk_usuario_email"));
+
+        assertThatThrownBy(() -> usuarioEmpresaService.crearUsuarioEmpresa(registroValido()))
+                .isInstanceOf(DuplicateUserException.class);
     }
 
     @Test
     void alActualizarRechazaUnEmailDeOtroUsuario() {
         comoUsuarioPropio();
+        when(passwordEncoder.matches(PASSWORD_VALIDA, "hash-actual")).thenReturn(true);
         when(usuarioEmpresaRepository.existsByEmail("otro@empresa.com")).thenReturn(true);
 
-        assertThatThrownBy(() -> usuarioEmpresaService.updateUsuarioEmpresa(ID_PROPIO, actualizacion("otro@empresa.com", null)))
+        assertThatThrownBy(() -> usuarioEmpresaService.updateUsuarioEmpresa(ID_PROPIO,
+                conPasswordActual(actualizacion("otro@empresa.com", null), PASSWORD_VALIDA)))
                 .isInstanceOf(DuplicateUserException.class);
         verify(usuarioEmpresaRepository, never()).save(any());
     }

@@ -45,7 +45,8 @@ public record AppProperties(
             @Positive int maxClaves,
             @Valid @NotNull Limite loginPorIp,
             @Valid @NotNull Limite loginPorUsuario,
-            @Valid @NotNull Limite registroPorIp) {
+            @Valid @NotNull Limite registroPorIp,
+            @Valid @NotNull Limite escriturasPorUsuario) {
     }
 
     public record Limite(@Positive int intentos, @NotNull Duration ventana) {

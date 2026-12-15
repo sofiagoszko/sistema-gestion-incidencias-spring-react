@@ -1,7 +1,9 @@
 package com.api.sgri.dto;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -84,6 +86,24 @@ class RequestsValidationTest {
         request.setEmail(email);
 
         assertThat(mensajes(request)).containsExactly(UsuarioRegistroRequest.MENSAJE_EMAIL_INVALIDO);
+    }
+
+    @Test
+    void unEmailEnormeSeRechazaSinConsumirCpu() {
+        UsuarioRegistroRequest request = registroValido();
+        request.setEmail("a@" + ".".repeat(100_000) + "@");
+
+        assertThat(assertTimeoutPreemptively(Duration.ofSeconds(2), () -> mensajes(request)))
+                .containsExactlyInAnyOrder(UsuarioRegistroRequest.MENSAJE_EMAIL_INVALIDO, Constantes.MENSAJE_LONGITUD_MAXIMA);
+    }
+
+    @Test
+    void elLoginRechazaDatosDemasiadoLargos() {
+        String largo = "x".repeat(Constantes.LONGITUD_MAXIMA_TEXTO + 1);
+
+        assertThat(mensajes(new AuthDTO("aperez", "Segura#2026"))).isEmpty();
+        assertThat(mensajes(new AuthDTO(largo, "Segura#2026"))).containsExactly(Constantes.MENSAJE_LONGITUD_MAXIMA);
+        assertThat(mensajes(new AuthDTO("aperez", largo))).containsExactly(Constantes.MENSAJE_LONGITUD_MAXIMA);
     }
 
     @Test

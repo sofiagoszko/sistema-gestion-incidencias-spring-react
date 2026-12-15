@@ -1,7 +1,6 @@
 package com.api.sgri.service;
 
 import java.time.Duration;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -41,13 +40,15 @@ public class AuthService {
 
     public String loginByCredentials(String userName, String password)
             throws UnauthorizedException, TooManyRequestsException {
-        String clave = userName.toLowerCase(Locale.ROOT);
+        UsuarioEmpresa usuarioEmpresa = usuarioEmpresaService.getUsuarioEmpresaByUserName(userName);
+        String clave = usuarioEmpresa != null
+                ? LimitesDeAcceso.claveDeUsuario(usuarioEmpresa.getId())
+                : LimitesDeAcceso.claveDeNombre(userName);
         Optional<Duration> bloqueo = limitesDeAcceso.loginPorUsuario().bloqueo(clave);
         if (bloqueo.isPresent()) {
             throw new TooManyRequestsException(bloqueo.get());
         }
 
-        UsuarioEmpresa usuarioEmpresa = usuarioEmpresaService.getUsuarioEmpresaByUserName(userName);
         String hash = usuarioEmpresa != null ? usuarioEmpresa.getPassword() : hashFicticio;
         boolean passwordValida = passwordEncoder.matches(password, hash);
 

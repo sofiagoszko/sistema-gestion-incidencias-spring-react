@@ -86,7 +86,7 @@ public class UsuarioEmpresaController {
     @PutMapping("/usuarios/{id}")
     @Operation(summary = "Actualiza el propio usuario")
     public ResponseEntity<Object> updateUsuario(@PathVariable Long id, @Valid @RequestBody UsuarioActualizarRequest request)
-            throws ForbiddenException, BadRequestException, NotFoundException, DuplicateUserException {
+            throws ForbiddenException, BadRequestException, NotFoundException, DuplicateUserException, TooManyRequestsException {
         UsuarioEmpresaDTO usuarioActualizado = usuarioEmpresaService.updateUsuarioEmpresa(id, request);
         return responseFactory.ok("Usuario actualizado con éxito", usuarioActualizado);
     }

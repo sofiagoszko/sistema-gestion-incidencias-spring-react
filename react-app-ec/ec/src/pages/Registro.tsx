@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate, Link } from "react-router";
 import LayoutAcceso from "../components/LayoutAcceso";
+import SelectOpciones from "../components/SelectOpciones";
 import Swal from "sweetalert2";
 import axios from "axios";
 import { apiClient } from "../utils/apiClient";
@@ -21,6 +22,7 @@ function Registro() {
   const [alertMessage, setAlertMessage] = useState("");
   const [alertType, setAlertType] = useState("");
   const [showAlert, setShowAlert] = useState(false);
+  const [enviando, setEnviando] = useState(false);
   const navigate = useNavigate();
 
   // Maneja el envío del formulario
@@ -40,6 +42,7 @@ function Registro() {
       return;
     }
 
+    setEnviando(true);
     try {
       await apiClient.post("/usuario-empresa/registracion", {
         nombre,
@@ -55,6 +58,8 @@ function Registro() {
       const esErrorDelServidor = !axios.isAxiosError(error) || !error.response || error.response.status >= 500;
       mostrarAlerta(mensajeDeError(error), esErrorDelServidor ? "danger" : "warning");
       return;
+    } finally {
+      setEnviando(false);
     }
 
     Swal.fire({
@@ -135,46 +140,24 @@ function Registro() {
             required
           />
         </div>
-        <div className="mb-3 col-12 col-md-6">
-          <label htmlFor="departamento" className="form-label">
-            Departamento <span className="text-danger">*</span>
-          </label>
-          <select
-            name="departamento"
-            id="departamento"
-            className="form-select"
-            value={departamento}
-            onChange={(e) => setDepartamento(e.target.value)}
-            required
-          >
-            <option value="">Seleccione un departamento</option>
-            {DEPARTAMENTOS.map(({ valor, etiqueta }) => (
-              <option value={valor} key={etiqueta}>
-                {etiqueta}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="mb-3 col-12 col-md-6">
-          <label htmlFor="cargo" className="form-label">
-            Cargo <span className="text-danger">*</span>
-          </label>
-          <select
-            name="cargo"
-            id="cargo"
-            className="form-select"
-            value={cargo}
-            onChange={(e) => setCargo(e.target.value)}
-            required
-          >
-            <option value="">Seleccione un cargo</option>
-            {CARGOS.map(({ valor, etiqueta }) => (
-              <option value={valor} key={etiqueta}>
-                {etiqueta}
-              </option>
-            ))}
-          </select>
-        </div>
+        <SelectOpciones
+          id="departamento"
+          etiqueta="Departamento"
+          textoVacio="Seleccione un departamento"
+          opciones={DEPARTAMENTOS}
+          valor={departamento}
+          onCambiar={setDepartamento}
+          requerido
+        />
+        <SelectOpciones
+          id="cargo"
+          etiqueta="Cargo"
+          textoVacio="Seleccione un cargo"
+          opciones={CARGOS}
+          valor={cargo}
+          onCambiar={setCargo}
+          requerido
+        />
         <div className="mb-3 col-12 col-md-6">
           <label htmlFor="usuario" className="form-label">
             Usuario <span className="text-danger">*</span>
@@ -204,7 +187,7 @@ function Registro() {
           />
         </div>
         <div className="col-12">
-          <button className="btn acceso__boton w-100 mt-2">Registrarme</button>
+          <button className="btn acceso__boton w-100 mt-2" disabled={enviando}>Registrarme</button>
         </div>
       </form>
       <p className="mt-4 mb-0 small">

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import "./ListadoRequerimientos.css";
-import type { Requerimiento } from "../types/Requerimiento";
+import type { RequerimientoListado } from "../types/Requerimiento";
 import ModalDetalleRequerimiento from "./ModalDetalleRequerimiento";
 import Paginacion from "./Paginacion";
 import ColoresEstado from "../utils/ColoresEstado";
@@ -52,7 +52,7 @@ const ListadoRequerimientos = ({
   const { usuarios, error: errorUsuarios } = useUsuarios();
   const [filtros, setFiltros] = useState<Filtros>({ ...SIN_FILTROS, estado: estadoInicial });
   const [paginaActual, setPaginaActual] = useState(0);
-  const [reqSeleccionado, setReqSeleccionado] = useState<Requerimiento | undefined>(undefined);
+  const [reqSeleccionado, setReqSeleccionado] = useState<RequerimientoListado | undefined>(undefined);
 
   const { pagina, cargando, error } = useRequerimientosPaginados({
     page: paginaActual,
@@ -79,7 +79,7 @@ const ListadoRequerimientos = ({
     setPaginaActual(0);
   };
 
-  const nombreUsuario = (req: Requerimiento) => {
+  const nombreUsuario = (req: RequerimientoListado) => {
     const usuario = campoUsuario === "emisor" ? req.usuarioEmisor : req.usuarioDestinatario;
     return usuario ? `${usuario.nombre} ${usuario.apellido}` : "";
   };
@@ -232,7 +232,7 @@ const ListadoRequerimientos = ({
                     {req.prioridad}
                   </span>
                 </td>
-                <td className="align-middle">{req.tipoRequerimiento.codigo}</td>
+                <td className="align-middle">{req.codigoTipo}</td>
                 <td className="align-middle">{nombreUsuario(req)}</td>
                 <td className="align-middle">{formatearFecha(req.fechaHora)}</td>
                 <td className="align-middle">{req.asunto}</td>
@@ -257,8 +257,8 @@ const ListadoRequerimientos = ({
       {reqSeleccionado && (
         <ModalDetalleRequerimiento
           key={reqSeleccionado.id}
-          requerimiento={reqSeleccionado}
-          mostrarModal
+          requerimientoId={reqSeleccionado.id}
+          codigo={reqSeleccionado.codigo}
           closeModal={() => setReqSeleccionado(undefined)}
         />
       )}

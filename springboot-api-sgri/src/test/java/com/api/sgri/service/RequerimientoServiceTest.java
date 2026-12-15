@@ -36,7 +36,7 @@ import com.api.sgri.dto.RequerimientoActualizarRequest;
 import com.api.sgri.dto.FiltroRequerimientos;
 import com.api.sgri.dto.PaginaDTO;
 import com.api.sgri.dto.RequerimientoCrearRequest;
-import com.api.sgri.dto.RequerimientoDTO;
+import com.api.sgri.dto.RequerimientoListadoDTO;
 import com.api.sgri.dto.ResumenDTO;
 import com.api.sgri.exception.BadRequestException;
 import com.api.sgri.exception.ForbiddenException;
@@ -242,6 +242,17 @@ class RequerimientoServiceTest {
     }
 
     @Test
+    void rechazaUnAsignadoSinDestinatario() {
+        when(requerimientoRepository.findById(50L)).thenReturn(Optional.of(requerimientoExistente()));
+        when(usuarioActual.id()).thenReturn(ID_EMISOR);
+
+        assertThatThrownBy(() -> requerimientoService.actualizarRequerimiento(50L, actualizacion(Constantes.ESTADO_ASIGNADO, null)))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage(RequerimientoService.ASIGNADO_SIN_DESTINATARIO);
+        verify(requerimientoRepository, never()).save(any());
+    }
+
+    @Test
     void quienNoEsParteNoPuedeAdjuntar() {
         when(requerimientoRepository.findById(50L)).thenReturn(Optional.of(requerimientoExistente()));
         when(usuarioActual.id()).thenReturn(ID_AJENO);
@@ -290,11 +301,12 @@ class RequerimientoServiceTest {
     @Test
     void sinOrdenPideLosMasRecientesPrimeroYDevuelveLaPaginaMapeada() throws Exception {
         Requerimiento requerimiento = requerimientoExistente();
-        RequerimientoDTO dto = new RequerimientoDTO();
+        RequerimientoListadoDTO dto = new RequerimientoListadoDTO(50L, "REH_2026_1", Constantes.ESTADO_ASIGNADO, "Alta", "REH",
+                "Hardware", "Falla de impresora", "2026-12-08T03:00:00", null, null);
         devolverPaginaCon(requerimiento);
-        when(requerimientoMapper.toDTO(requerimiento)).thenReturn(dto);
+        when(requerimientoMapper.toListado(requerimiento)).thenReturn(dto);
 
-        PaginaDTO<RequerimientoDTO> pagina = requerimientoService.buscarRequerimientos(SIN_FILTROS, PageRequest.of(2, 5));
+        PaginaDTO<RequerimientoListadoDTO> pagina = requerimientoService.buscarRequerimientos(SIN_FILTROS, PageRequest.of(2, 5));
 
         ArgumentCaptor<Pageable> pedido = ArgumentCaptor.forClass(Pageable.class);
         capturarBusqueda(pedido);
@@ -312,12 +324,12 @@ class RequerimientoServiceTest {
     void respetaUnOrdenPermitidoYDesempataPorId() throws Exception {
         devolverPaginaCon();
 
-        requerimientoService.buscarRequerimientos(SIN_FILTROS, PageRequest.of(0, 5, Sort.by(Sort.Direction.ASC, "prioridad")));
+        requerimientoService.buscarRequerimientos(SIN_FILTROS, PageRequest.of(0, 5, Sort.by(Sort.Direction.ASC, "estado")));
 
         ArgumentCaptor<Pageable> pedido = ArgumentCaptor.forClass(Pageable.class);
         capturarBusqueda(pedido);
         assertThat(pedido.getValue().getSort())
-                .isEqualTo(Sort.by(Sort.Order.asc("prioridad"), Sort.Order.desc("id")));
+                .isEqualTo(Sort.by(Sort.Order.asc("estado"), Sort.Order.desc("id")));
     }
 
     @Test

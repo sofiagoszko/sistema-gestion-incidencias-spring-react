@@ -6,7 +6,7 @@ import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
-import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -22,9 +22,9 @@ import jakarta.servlet.http.HttpServletResponse;
 public class RateLimitFilter extends OncePerRequestFilter {
 
     private static final RequestMatcher LOGIN =
-            AntPathRequestMatcher.antMatcher(HttpMethod.POST, "/api/usuario-empresa/credenciales");
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/usuario-empresa/credenciales");
     private static final RequestMatcher REGISTRO =
-            AntPathRequestMatcher.antMatcher(HttpMethod.POST, "/api/usuario-empresa/registracion");
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/usuario-empresa/registracion");
 
     @Autowired
     private LimitesDeAcceso limitesDeAcceso;

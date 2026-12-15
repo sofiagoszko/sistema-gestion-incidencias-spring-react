@@ -93,105 +93,101 @@ const ListadoRequerimientos = ({
         </div>
       )}
 
-      <div className="d-flex flex-wrap gap-3 justify-content-between mb-4">
-        <div className="d-flex flex-wrap gap-3 flex-grow-1">
-          <div className="form-floating">
-            <select
-              id="filtro-tipo"
-              className="form-select min-w-select filtros"
-              value={filtros.tipo}
-              onChange={(e) => cambiarFiltros({ tipo: e.target.value, categoria: "" })}
-            >
-              <option value="" hidden></option>
-              {tipos.map((tipo) => (
-                <option value={tipo.id} key={tipo.id}>
-                  {tipo.codigo}
-                </option>
-              ))}
-            </select>
-            <label htmlFor="filtro-tipo">Tipo</label>
-          </div>
-          <div className="form-floating">
-            <select
-              id="filtro-categoria"
-              className="form-select min-w-select filtros"
-              value={filtros.categoria}
-              onChange={(e) => cambiarFiltros({ categoria: e.target.value })}
-              disabled={!categorias.length}
-            >
-              <option value="" hidden></option>
-              {categorias.map((categoria) => (
-                <option value={categoria.descripcion} key={categoria.id}>
-                  {categoria.descripcion}
-                </option>
-              ))}
-            </select>
-            <label htmlFor="filtro-categoria">Categoría</label>
-          </div>
-          <div className="form-floating">
-            <select
-              id="filtro-estado"
-              className="form-select min-w-select filtros"
-              value={filtros.estado}
-              onChange={(e) => cambiarFiltros({ estado: e.target.value })}
-            >
-              <option value="" hidden></option>
-              {ESTADOS.map((estado) => (
-                <option value={estado} key={estado}>
-                  {estado}
-                </option>
-              ))}
-            </select>
-            <label htmlFor="filtro-estado">Estado</label>
-          </div>
-          <div className="form-floating">
-            <select
-              id="filtro-usuario"
-              className="form-select min-w-select filtros"
-              value={filtros.usuario}
-              onChange={(e) => cambiarFiltros({ usuario: e.target.value })}
-            >
-              <option value="" hidden></option>
-              {usuarios.map((usuario) => (
-                <option value={usuario.id} key={usuario.id}>
-                  {`${usuario.nombre} ${usuario.apellido}`}
-                </option>
-              ))}
-            </select>
-            <label htmlFor="filtro-usuario">{etiquetaFiltroUsuario}</label>
-          </div>
-          {conFechas && (
-            <>
-              <div className="form-floating">
-                <input
-                  type="date"
-                  id="filtro-desde"
-                  className="form-control min-w-select filtros"
-                  value={filtros.desde}
-                  max={filtros.hasta || undefined}
-                  onChange={(e) => cambiarFiltros({ desde: e.target.value })}
-                />
-                <label htmlFor="filtro-desde">Fecha Desde</label>
-              </div>
-              <div className="form-floating">
-                <input
-                  type="date"
-                  id="filtro-hasta"
-                  className="form-control min-w-select filtros"
-                  value={filtros.hasta}
-                  min={filtros.desde || undefined}
-                  onChange={(e) => cambiarFiltros({ hasta: e.target.value })}
-                />
-                <label htmlFor="filtro-hasta">Fecha Hasta</label>
-              </div>
-            </>
-          )}
+      <div className="d-flex flex-wrap gap-3 align-items-end mt-3 mb-4">
+        <div className="filtro">
+          <label className="form-label small text-muted mb-1" htmlFor="filtro-tipo">Tipo</label>
+          <select
+            id="filtro-tipo"
+            className="form-select form-select-sm"
+            value={filtros.tipo}
+            onChange={(e) => cambiarFiltros({ tipo: e.target.value, categoria: "" })}
+          >
+            <option value="">Todos</option>
+            {tipos.map((tipo) => (
+              <option value={tipo.id} key={tipo.id}>
+                {tipo.codigo}
+              </option>
+            ))}
+          </select>
         </div>
-        <div className="d-flex justify-content-center">
-          <button className="btn btn-secondary boton" onClick={restablecerFiltros}>
-            Limpiar
-          </button>
+        <div className="filtro">
+          <label className="form-label small text-muted mb-1" htmlFor="filtro-categoria">Categoría</label>
+          <select
+            id="filtro-categoria"
+            className="form-select form-select-sm"
+            value={filtros.categoria}
+            onChange={(e) => cambiarFiltros({ categoria: e.target.value })}
+            disabled={!categorias.length}
+          >
+            <option value="">Todas</option>
+            {categorias.map((categoria) => (
+              <option value={categoria.descripcion} key={categoria.id}>
+                {categoria.descripcion}
+              </option>
+            ))}
+          </select>
         </div>
+        <div className="filtro">
+          <label className="form-label small text-muted mb-1" htmlFor="filtro-estado">Estado</label>
+          <select
+            id="filtro-estado"
+            className="form-select form-select-sm"
+            value={filtros.estado}
+            onChange={(e) => cambiarFiltros({ estado: e.target.value })}
+          >
+            <option value="">Todos</option>
+            {ESTADOS.map((estado) => (
+              <option value={estado} key={estado}>
+                {estado}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="filtro">
+          <label className="form-label small text-muted mb-1" htmlFor="filtro-usuario">{etiquetaFiltroUsuario}</label>
+          <select
+            id="filtro-usuario"
+            className="form-select form-select-sm"
+            value={filtros.usuario}
+            onChange={(e) => cambiarFiltros({ usuario: e.target.value })}
+          >
+            <option value="">Todos</option>
+            {usuarios.map((usuario) => (
+              <option value={usuario.id} key={usuario.id}>
+                {`${usuario.nombre} ${usuario.apellido}`}
+              </option>
+            ))}
+          </select>
+        </div>
+        {conFechas && (
+          <>
+            <div className="filtro">
+              <label className="form-label small text-muted mb-1" htmlFor="filtro-desde">Fecha Desde</label>
+              <input
+                type="date"
+                id="filtro-desde"
+                className="form-control form-control-sm"
+                value={filtros.desde}
+                max={filtros.hasta || undefined}
+                onChange={(e) => cambiarFiltros({ desde: e.target.value })}
+              />
+            </div>
+            <div className="filtro">
+              <label className="form-label small text-muted mb-1" htmlFor="filtro-hasta">Fecha Hasta</label>
+              <input
+                type="date"
+                id="filtro-hasta"
+                className="form-control form-control-sm"
+                value={filtros.hasta}
+                min={filtros.desde || undefined}
+                onChange={(e) => cambiarFiltros({ hasta: e.target.value })}
+              />
+            </div>
+          </>
+        )}
+        <button className="btn btn-sm btn-secondary boton" onClick={restablecerFiltros}>
+          Limpiar
+        </button>
       </div>
 
       <div className="table-responsive">

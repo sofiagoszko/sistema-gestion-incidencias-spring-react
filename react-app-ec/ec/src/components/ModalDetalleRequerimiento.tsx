@@ -10,6 +10,7 @@ import { toast } from "react-toastify";
 import { Comentario as ComentarioInterface } from "../types/Comentario";
 import { Archivo } from "../types/Archivo";
 import Comentario from "./Comentario";
+import "./ModalDetalleRequerimiento.css";
 
 interface ModalProps {
   requerimiento: Requerimiento;
@@ -95,7 +96,7 @@ const ModalDetalleRequerimiento = ({
 
   return (
     <div
-      className={`modal fade ${mostrarModal ? " show d-block" : ""}`}
+      className={`modal modal-detalle fade ${mostrarModal ? " show d-block" : ""}`}
       id="exampleModal"
       aria-labelledby="exampleModalLabel"
       aria-hidden="true"

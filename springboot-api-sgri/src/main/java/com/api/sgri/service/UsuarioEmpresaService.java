@@ -2,14 +2,19 @@ package com.api.sgri.service;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,6 +28,7 @@ import com.api.sgri.exception.BadRequestException;
 import com.api.sgri.exception.DuplicateUserException;
 import com.api.sgri.exception.ForbiddenException;
 import com.api.sgri.exception.NotFoundException;
+import com.api.sgri.exception.TooManyRequestsException;
 import com.api.sgri.mapper.UsuarioEmpresaMapper;
 import com.api.sgri.model.ArchivoAdjunto;
 import com.api.sgri.model.ArchivoComentario;
@@ -31,6 +37,7 @@ import com.api.sgri.model.Comentario;
 import com.api.sgri.model.Requerimiento;
 import com.api.sgri.model.UsuarioEmpresa;
 import com.api.sgri.repository.UsuarioEmpresaRepository;
+import com.api.sgri.security.LimitesDeAcceso;
 import com.api.sgri.security.UsuarioActual;
 
 @Service
@@ -38,6 +45,9 @@ public class UsuarioEmpresaService {
 
     static final String MENSAJE_PASSWORD_INSEGURA =
             "La contraseña debe tener al menos 8 caracteres, una minúscula, una mayúscula, un número y un carácter especial";
+
+    static final String MENSAJE_PASSWORD_ACTUAL_REQUERIDA = "Para cambiar el email o la contraseña, ingresá tu contraseña actual";
+    static final String MENSAJE_PASSWORD_ACTUAL_INCORRECTA = "La contraseña actual no es correcta";
 
     private static final Pattern PASSWORD_SEGURA =
             Pattern.compile("^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[^A-Za-z0-9]).{8,}$");
@@ -58,6 +68,9 @@ public class UsuarioEmpresaService {
     @Autowired
     private GestionArchivosService gestionArchivosService;
 
+    @Autowired
+    private LimitesDeAcceso limitesDeAcceso;
+
     public UsuarioEmpresa crearUsuarioEmpresa(UsuarioRegistroRequest request) throws BadRequestException, DuplicateUserException {
         validarPassword(request.getPassword());
 
@@ -77,8 +90,7 @@ public class UsuarioEmpresaService {
                 request.getCargo(),
                 request.getDepartamento());
 
-        usuarioEmpresaRepository.save(usuarioEmpresa);
-        return usuarioEmpresa;
+        return guardar(usuarioEmpresa);
     }
 
     public UsuarioEmpresa getUsuarioEmpresaByIdEntity(Long id) throws NotFoundException {
@@ -87,7 +99,7 @@ public class UsuarioEmpresaService {
     }
 
     public UsuarioEmpresaDTO updateUsuarioEmpresa(Long id, UsuarioActualizarRequest request)
-            throws ForbiddenException, NotFoundException, BadRequestException, DuplicateUserException {
+            throws ForbiddenException, NotFoundException, BadRequestException, DuplicateUserException, TooManyRequestsException {
         verificarPropietario(id);
         UsuarioEmpresa usuarioEmpresa = getUsuarioEmpresaByIdEntity(id);
 
@@ -96,7 +108,12 @@ public class UsuarioEmpresaService {
             validarPassword(request.getPassword());
         }
 
-        if (!request.getEmail().equals(usuarioEmpresa.getEmail()) && usuarioEmpresaRepository.existsByEmail(request.getEmail())) {
+        boolean cambiaEmail = !request.getEmail().equals(usuarioEmpresa.getEmail());
+        if (cambiaPassword || cambiaEmail) {
+            verificarPasswordActual(usuarioEmpresa, request.getPasswordActual());
+        }
+
+        if (cambiaEmail && usuarioEmpresaRepository.existsByEmail(request.getEmail())) {
             throw new DuplicateUserException("Ya existe un usuario con ese email");
         }
 
@@ -105,10 +122,10 @@ public class UsuarioEmpresaService {
         usuarioEmpresa.setDepartamento(request.getDepartamento());
         if (cambiaPassword) {
             usuarioEmpresa.setPassword(passwordEncoder.encode(request.getPassword()));
+            usuarioEmpresa.setTokensValidosDesde(Instant.now().truncatedTo(ChronoUnit.SECONDS));
         }
 
-        usuarioEmpresaRepository.save(usuarioEmpresa);
-        return usuarioEmpresaMapper.toDTO(usuarioEmpresa);
+        return usuarioEmpresaMapper.toDTO(guardar(usuarioEmpresa));
     }
 
     public List<UsuarioResumenDTO> getUsuarioEmpresas() {
@@ -187,6 +204,30 @@ public class UsuarioEmpresaService {
     private void verificarPropietario(Long id) throws ForbiddenException {
         if (!id.equals(usuarioActual.id())) {
             throw new ForbiddenException("Un usuario solo puede ver y modificar sus propios datos");
+        }
+    }
+
+    private UsuarioEmpresa guardar(UsuarioEmpresa usuarioEmpresa) throws DuplicateUserException {
+        try {
+            return usuarioEmpresaRepository.save(usuarioEmpresa);
+        } catch (DataIntegrityViolationException e) {
+            throw new DuplicateUserException("Nombre de usuario, email o legajo duplicado", e);
+        }
+    }
+
+    private void verificarPasswordActual(UsuarioEmpresa usuarioEmpresa, String passwordActual)
+            throws BadRequestException, TooManyRequestsException {
+        if (esVacio(passwordActual)) {
+            throw new BadRequestException(MENSAJE_PASSWORD_ACTUAL_REQUERIDA);
+        }
+        String clave = LimitesDeAcceso.claveDeUsuario(usuarioEmpresa.getId());
+        Optional<Duration> bloqueo = limitesDeAcceso.loginPorUsuario().bloqueo(clave);
+        if (bloqueo.isPresent()) {
+            throw new TooManyRequestsException(bloqueo.get());
+        }
+        if (!passwordEncoder.matches(passwordActual, usuarioEmpresa.getPassword())) {
+            limitesDeAcceso.loginPorUsuario().consumir(clave);
+            throw new BadRequestException(MENSAJE_PASSWORD_ACTUAL_INCORRECTA);
         }
     }
 

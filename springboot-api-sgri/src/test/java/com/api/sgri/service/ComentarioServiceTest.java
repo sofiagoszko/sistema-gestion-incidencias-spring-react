@@ -16,6 +16,11 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+
 import com.api.sgri.dto.ComentarioCrearRequest;
 import com.api.sgri.exception.ForbiddenException;
 import com.api.sgri.mapper.ComentarioMapper;
@@ -77,6 +82,15 @@ class ComentarioServiceTest {
         assertThat(creado.getUsuarioEmisorComentario()).isSameAs(emisor);
         assertThat(creado.getRequerimiento()).isSameAs(requerimiento);
         assertThat(creado.getFecha_hora()).matches("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}");
+    }
+
+    @Test
+    void losComentariosDeUnUsuarioSePaginanIgnorandoElOrdenPedido() {
+        Pageable esperado = PageRequest.of(1, 20, Sort.by(Sort.Direction.DESC, "id"));
+        when(comentarioRepository.findByUsuarioEmisorComentario_Id(ID_USUARIO, esperado)).thenReturn(Page.empty(esperado));
+
+        assertThat(comentarioService.getComentariosByUsuarioEmisor(ID_USUARIO,
+                PageRequest.of(1, 20, Sort.by("usuarioEmisorComentario.password"))).contenido()).isEmpty();
     }
 
     @Test

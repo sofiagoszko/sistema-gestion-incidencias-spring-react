@@ -9,6 +9,9 @@ Ante una vulnerabilidad, no abrir un issue público: avisar en privado a los int
 - Login con `POST /api/usuario-empresa/credenciales`. Si las credenciales son correctas, la API devuelve un JWT firmado con HS256.
 - El token lleva el id y el nombre de usuario y vence según `JWT_EXPIRACION` (10 horas por defecto). Todas las demás rutas de `/api` lo exigen en el header `Authorization: Bearer <token>`.
 - La clave de firma sale de la variable de entorno `JWT_SECRET`, de al menos 32 caracteres: sin ella la API no arranca. El secreto anterior estaba escrito en el código y quedó en el historial de Git, así que nunca hay que reutilizarlo.
+- Cada request compara el token con la base: se rechaza si la cuenta ya no existe o si el token se emitió antes del último cambio de contraseña (`SesionesVigentes`). Cambiar la contraseña cierra todas las sesiones abiertas.
+- Para cambiar el email o la contraseña hay que enviar la contraseña actual (`passwordActual`). Los intentos fallidos cuentan para el límite de login por usuario.
+- El nombre de usuario, el email y el legajo tienen una restricción única en la base. Si hay registros repetidos de antes, Hibernate no puede crearla y lo avisa en el log al arrancar: hay que corregirlos a mano.
 - Un usuario inexistente y una contraseña incorrecta reciben la misma respuesta (401, "Credenciales inválidas"). En los dos casos se compara contra un hash BCrypt para que el tiempo de respuesta no delate cuál fue.
 - Las contraseñas se guardan con BCrypt. Política: al menos 8 caracteres, con una minúscula, una mayúscula, un número y un carácter especial, y como máximo 72 bytes, el límite de BCrypt.
 - Un token inválido, vencido o mal formado recibe 401 con el formato de error de la API. El front, ante cualquier 401, borra la sesión y vuelve al login.
@@ -26,7 +29,11 @@ La regla general es la siguiente: cualquier usuario autenticado lee todos los re
 | Adjuntos | Cualquier usuario autenticado, con token | Emisor o destinatario del requerimiento | No aplica | Emisor o destinatario del requerimiento |
 | Tipos y categorías | Cualquier usuario autenticado | Rol `ADMIN`, que hoy no tiene ningún usuario | No hay endpoint | No hay endpoint |
 
-Rutas públicas: `POST /api/usuario-empresa/credenciales`, `POST /api/usuario-empresa/registracion` y `GET /actuator/health`. Cualquier otra ruta fuera de `/api` se rechaza (`denyAll`). Los controles están en los services (`RequerimientoService.verificarParte` y `UsuarioEmpresaService`), no en el front: ocultar un botón en la interfaz es solo una ayuda de uso.
+Borrar una cuenta borra en cascada, de forma intencional, los requerimientos que el usuario emitió y los que tiene asignados, aunque los haya emitido otra persona, junto con todos sus comentarios y adjuntos. No se puede deshacer.
+
+Como el registro es público y cualquier usuario autenticado lee todos los requerimientos, la API no debe quedar expuesta fuera de la red de la empresa.
+
+Rutas públicas: `POST /api/usuario-empresa/credenciales`, `POST /api/usuario-empresa/registracion` y `GET /actuator/health`. Solo con `SWAGGER_HABILITADO=true` también es pública la documentación de la API (`/swagger-ui.html`, `/swagger-ui/**` y `/v3/api-docs/**`); por defecto está deshabilitada y no conviene habilitarla en producción, porque describe todos los endpoints. Cualquier otra ruta fuera de `/api` se rechaza (`denyAll`). Los controles están en los services (`RequerimientoService.verificarParte` y `UsuarioEmpresaService`), no en el front: ocultar un botón en la interfaz es solo una ayuda de uso.
 
 Los DTOs de entrada (`*Request`) solo tienen los campos que el cliente puede definir y se validan con Bean Validation. Las respuestas exponen DTOs, nunca entidades, y los usuarios anidados en requerimientos y comentarios se reducen a id, nombre y apellido.
 
@@ -46,8 +53,9 @@ El limitador usa Bucket4j y guarda el estado en memoria. Al superar un límite, 
 | Límite | Por defecto | Clave |
 | --- | --- | --- |
 | Login por IP | 20 intentos por minuto | IP de la conexión |
-| Login por usuario | 5 intentos fallidos cada 15 minutos | Nombre de usuario, sin distinguir mayúsculas |
+| Login por usuario | 5 intentos fallidos cada 15 minutos | Id del usuario; si no existe, el nombre sin distinguir mayúsculas ni acentos |
 | Registro por IP | 5 registros por hora | IP de la conexión |
+| Escrituras por usuario | 30 `POST`, `PUT` o `DELETE` por minuto | Id del usuario autenticado |
 
 Los valores se configuran con las variables `RATE_LIMIT_*` de `docs/DOCKER.md`. El limitador recuerda como máximo `RATE_LIMIT_MAX_CLAVES` IPs y usuarios a la vez, para que la memoria no crezca sin límite. Detrás de un proxy inverso, todas las IPs se ven como la del proxy: ver la nota sobre `SERVER_FORWARDHEADERSSTRATEGY` en `docs/DOCKER.md`.
 

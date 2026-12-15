@@ -13,6 +13,10 @@ public final class RequerimientoSpecifications {
         return estado == null ? null : (root, query, cb) -> cb.equal(root.get("estado"), estado);
     }
 
+    public static Specification<Requerimiento> conPrioridad(String prioridad) {
+        return prioridad == null ? null : (root, query, cb) -> cb.equal(root.get("prioridad"), prioridad);
+    }
+
     public static Specification<Requerimiento> conTipo(Long tipoId) {
         return tipoId == null ? null : (root, query, cb) -> cb.equal(root.get("tipoRequerimiento").get("id"), tipoId);
     }

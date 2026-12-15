@@ -27,4 +27,8 @@ public class UsuarioActualizarRequest {
 
     @ToString.Exclude
     private String password;
+
+    @ToString.Exclude
+    @Size(max = LONGITUD_MAXIMA_TEXTO, message = MENSAJE_LONGITUD_MAXIMA)
+    private String passwordActual;
 }

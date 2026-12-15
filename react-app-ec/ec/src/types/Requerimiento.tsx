@@ -18,3 +18,16 @@ export interface Requerimiento {
   comentarios: Comentario[];
   descripcion: string;
 }
+
+export interface RequerimientoListado {
+  id: number;
+  codigo: string;
+  estado: string;
+  prioridad: string;
+  codigoTipo: string;
+  categoriaTipo: string;
+  asunto: string;
+  fechaHora: string;
+  usuarioEmisor: UsuarioResumen;
+  usuarioDestinatario: UsuarioResumen | null;
+}

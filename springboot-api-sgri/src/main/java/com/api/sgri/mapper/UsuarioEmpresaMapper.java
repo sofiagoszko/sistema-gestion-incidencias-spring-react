@@ -35,21 +35,4 @@ public class UsuarioEmpresaMapper {
         dto.setApellido(usuarioEmpresa.getApellido());
         return dto;
     }
-
-    public UsuarioEmpresa fromDTO(UsuarioEmpresaDTO dto) {
-        UsuarioEmpresa usuarioEmpresa = new UsuarioEmpresa();
-
-        usuarioEmpresa.setId(dto.getId());
-        usuarioEmpresa.setNombre(dto.getNombre());
-        usuarioEmpresa.setApellido(dto.getApellido());
-        usuarioEmpresa.setEmail(dto.getEmail());
-        usuarioEmpresa.setPassword(dto.getPassword());
-        usuarioEmpresa.setUserName(dto.getUserName());
-        usuarioEmpresa.setLegajo(dto.getLegajo());
-        usuarioEmpresa.setCargo(dto.getCargo());
-        usuarioEmpresa.setDepartamento(dto.getDepartamento());
-        usuarioEmpresa.setFotoPerfil(dto.getFotoPerfil());
-
-        return usuarioEmpresa;
-    }
 }

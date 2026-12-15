@@ -11,6 +11,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
+@Tag(name = "Tipos y categorías")
 @RestController
 @RequestMapping("api/categoria")
 public class CategoriaTipoController {
@@ -19,11 +23,13 @@ public class CategoriaTipoController {
     private CategoriaTipoService categoriaTipoService;
 
     @GetMapping("/todas")
+    @Operation(summary = "Lista todas las categorías")
     public ResponseEntity<List<CategoriaTipoDTO>> getCategorias() {
         return ResponseEntity.ok(categoriaTipoService.obtenerCategorias());
     }
 
     @GetMapping("/tipo/{id}")
+    @Operation(summary = "Lista las categorías de un tipo")
     public ResponseEntity<List<CategoriaTipoDTO>> getCategoriasPorTipo(@PathVariable Long id) {
         return ResponseEntity.ok(categoriaTipoService.obtenerCategoriasPorTipo(id));
     }

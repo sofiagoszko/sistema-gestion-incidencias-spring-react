@@ -2,6 +2,14 @@
   width: calc(100% - 3rem);
 }
 
-.bg-placeholder-grey {
-  background-color: #414141;
+.tarjeta-resumen {
+  min-width: 130px;
+  border-left: 5px solid #84a98c;
+  background-color: #eef7ee;
+}
+
+.tarjeta-resumen:hover,
+.tarjeta-resumen:focus-visible {
+  border-left-color: #354f52;
+  background-color: #dcebdd;
 }

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -13,6 +14,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -34,7 +36,8 @@ import com.api.sgri.dto.RequerimientoActualizarRequest;
 import com.api.sgri.dto.FiltroRequerimientos;
 import com.api.sgri.dto.PaginaDTO;
 import com.api.sgri.dto.RequerimientoCrearRequest;
-import com.api.sgri.dto.RequerimientoDTO;
+import com.api.sgri.dto.RequerimientoListadoDTO;
+import com.api.sgri.dto.ResumenDTO;
 import com.api.sgri.exception.BadRequestException;
 import com.api.sgri.exception.ForbiddenException;
 import com.api.sgri.mapper.RequerimientoMapper;
@@ -49,7 +52,9 @@ import com.api.sgri.security.UsuarioActual;
 
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Expression;
 import jakarta.persistence.criteria.Path;
+import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 
 @ExtendWith(MockitoExtension.class)
@@ -237,6 +242,17 @@ class RequerimientoServiceTest {
     }
 
     @Test
+    void rechazaUnAsignadoSinDestinatario() {
+        when(requerimientoRepository.findById(50L)).thenReturn(Optional.of(requerimientoExistente()));
+        when(usuarioActual.id()).thenReturn(ID_EMISOR);
+
+        assertThatThrownBy(() -> requerimientoService.actualizarRequerimiento(50L, actualizacion(Constantes.ESTADO_ASIGNADO, null)))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage(RequerimientoService.ASIGNADO_SIN_DESTINATARIO);
+        verify(requerimientoRepository, never()).save(any());
+    }
+
+    @Test
     void quienNoEsParteNoPuedeAdjuntar() {
         when(requerimientoRepository.findById(50L)).thenReturn(Optional.of(requerimientoExistente()));
         when(usuarioActual.id()).thenReturn(ID_AJENO);
@@ -257,7 +273,7 @@ class RequerimientoServiceTest {
         verify(archivoAdjuntoService, never()).eliminar(any());
     }
 
-    private static final FiltroRequerimientos SIN_FILTROS = new FiltroRequerimientos(null, null, null, null, null, null, null);
+    private static final FiltroRequerimientos SIN_FILTROS = new FiltroRequerimientos(null, null, null, null, null, null, null, null);
 
     @SuppressWarnings("unchecked")
     private ArgumentCaptor<Specification<Requerimiento>> capturarBusqueda(ArgumentCaptor<Pageable> pagina) {
@@ -285,11 +301,12 @@ class RequerimientoServiceTest {
     @Test
     void sinOrdenPideLosMasRecientesPrimeroYDevuelveLaPaginaMapeada() throws Exception {
         Requerimiento requerimiento = requerimientoExistente();
-        RequerimientoDTO dto = new RequerimientoDTO();
+        RequerimientoListadoDTO dto = new RequerimientoListadoDTO(50L, "REH_2026_1", Constantes.ESTADO_ASIGNADO, "Alta", "REH",
+                "Hardware", "Falla de impresora", "2026-12-08T03:00:00", null, null);
         devolverPaginaCon(requerimiento);
-        when(requerimientoMapper.toDTO(requerimiento)).thenReturn(dto);
+        when(requerimientoMapper.toListado(requerimiento)).thenReturn(dto);
 
-        PaginaDTO<RequerimientoDTO> pagina = requerimientoService.buscarRequerimientos(SIN_FILTROS, PageRequest.of(2, 5));
+        PaginaDTO<RequerimientoListadoDTO> pagina = requerimientoService.buscarRequerimientos(SIN_FILTROS, PageRequest.of(2, 5));
 
         ArgumentCaptor<Pageable> pedido = ArgumentCaptor.forClass(Pageable.class);
         capturarBusqueda(pedido);
@@ -307,12 +324,12 @@ class RequerimientoServiceTest {
     void respetaUnOrdenPermitidoYDesempataPorId() throws Exception {
         devolverPaginaCon();
 
-        requerimientoService.buscarRequerimientos(SIN_FILTROS, PageRequest.of(0, 5, Sort.by(Sort.Direction.ASC, "prioridad")));
+        requerimientoService.buscarRequerimientos(SIN_FILTROS, PageRequest.of(0, 5, Sort.by(Sort.Direction.ASC, "estado")));
 
         ArgumentCaptor<Pageable> pedido = ArgumentCaptor.forClass(Pageable.class);
         capturarBusqueda(pedido);
         assertThat(pedido.getValue().getSort())
-                .isEqualTo(Sort.by(Sort.Order.asc("prioridad"), Sort.Order.desc("id")));
+                .isEqualTo(Sort.by(Sort.Order.asc("estado"), Sort.Order.desc("id")));
     }
 
     @Test
@@ -321,7 +338,7 @@ class RequerimientoServiceTest {
         Instant instante = Instant.parse("2026-12-08T03:00:00Z");
 
         assertThatThrownBy(() -> requerimientoService.buscarRequerimientos(
-                new FiltroRequerimientos(null, null, null, null, null, instante, instante), PageRequest.of(0, 5)))
+                new FiltroRequerimientos(null, null, null, null, null, null, instante, instante), PageRequest.of(0, 5)))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessage(RequerimientoService.RANGO_INVALIDO);
         verify(requerimientoRepository, never()).findAll(any(Specification.class), any(Pageable.class));
@@ -345,8 +362,8 @@ class RequerimientoServiceTest {
     @SuppressWarnings("unchecked")
     void traduceCadaFiltroAUnaCondicionParametrizada() throws Exception {
         devolverPaginaCon();
-        FiltroRequerimientos filtro = new FiltroRequerimientos(Constantes.ESTADO_ABIERTO, ID_TIPO, "Hardware", ID_EMISOR,
-                ID_DESTINATARIO, Instant.parse("2026-12-08T03:00:00Z"), Instant.parse("2026-12-09T03:00:00Z"));
+        FiltroRequerimientos filtro = new FiltroRequerimientos(Constantes.ESTADO_ABIERTO, "Urgente", ID_TIPO, "Hardware",
+                ID_EMISOR, ID_DESTINATARIO, Instant.parse("2026-12-08T03:00:00Z"), Instant.parse("2026-12-09T03:00:00Z"));
 
         requerimientoService.buscarRequerimientos(filtro, PageRequest.of(0, 5));
 
@@ -358,6 +375,8 @@ class RequerimientoServiceTest {
         capturarBusqueda(ArgumentCaptor.forClass(Pageable.class)).getValue().toPredicate(root, mock(CriteriaQuery.class), cb);
 
         verify(cb).equal(ruta, Constantes.ESTADO_ABIERTO);
+        verify(cb).equal(ruta, "Urgente");
+        verify(root).get("prioridad");
         verify(cb).equal(ruta, ID_TIPO);
         verify(cb).equal(ruta, "Hardware");
         verify(cb).equal(ruta, ID_EMISOR);
@@ -367,5 +386,43 @@ class RequerimientoServiceTest {
         verify(root).get("usuarioDestinatario");
         verify(cb).greaterThanOrEqualTo((Path<String>) (Path<?>) ruta, "2026-12-08T03:00:00");
         verify(cb).lessThan((Path<String>) (Path<?>) ruta, "2026-12-09T03:00:00");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void elResumenCuentaPorEstadoLosRequerimientosDelUsuarioDelToken() {
+        when(usuarioActual.id()).thenReturn(ID_EMISOR);
+        when(requerimientoRepository.count(any(Specification.class))).thenReturn(1L, 2L, 3L, 4L, 5L);
+
+        ResumenDTO resumen = requerimientoService.obtenerResumen();
+
+        assertThat(resumen).isEqualTo(new ResumenDTO(
+                new ResumenDTO.Solicitudes(1, 2, 3), new ResumenDTO.Asignaciones(4, 5)));
+        ArgumentCaptor<Specification<Requerimiento>> conteos = ArgumentCaptor.forClass(Specification.class);
+        verify(requerimientoRepository, times(5)).count(conteos.capture());
+        assertThat(conteos.getAllValues().stream().map(RequerimientoServiceTest::condiciones)).containsExactly(
+                List.of("usuarioEmisor.id=" + ID_EMISOR, "estado=" + Constantes.ESTADO_ABIERTO),
+                List.of("usuarioEmisor.id=" + ID_EMISOR, "estado=" + Constantes.ESTADO_ASIGNADO),
+                List.of("usuarioEmisor.id=" + ID_EMISOR, "estado=" + Constantes.ESTADO_CERRADO),
+                List.of("usuarioDestinatario.id=" + ID_EMISOR, "estado=" + Constantes.ESTADO_ASIGNADO),
+                List.of("usuarioDestinatario.id=" + ID_EMISOR, "estado=" + Constantes.ESTADO_CERRADO));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<String> condiciones(Specification<Requerimiento> especificacion) {
+        List<String> condiciones = new ArrayList<>();
+        CriteriaBuilder cb = mock(CriteriaBuilder.class);
+        Root<Requerimiento> root = mock(Root.class);
+        when(root.get(anyString())).thenAnswer(campo -> {
+            Path<Object> ruta = mock(Path.class, campo.<String>getArgument(0));
+            lenient().when(ruta.get(anyString())).thenAnswer(sub -> mock(Path.class, ruta + "." + sub.getArgument(0)));
+            return ruta;
+        });
+        when(cb.equal(any(Expression.class), any(Object.class))).thenAnswer(igualdad -> {
+            condiciones.add(igualdad.getArgument(0) + "=" + igualdad.getArgument(1));
+            return mock(Predicate.class);
+        });
+        especificacion.toPredicate(root, mock(CriteriaQuery.class), cb);
+        return condiciones;
     }
 }

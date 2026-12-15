@@ -1,7 +1,3 @@
-.min-w-select {
-  min-width: 300px;
-}
-
 .bg-primary-color {
   background-color: #354f52;
 }
@@ -23,9 +19,14 @@
   margin-bottom: 0;
 }
 
-.filtros {
-  padding: 5px;
-  min-width: 200px;
+.filtro {
+  flex: 0 1 160px;
+}
+
+@media (max-width: 576px) {
+  .filtro {
+    flex: 1 1 130px;
+  }
 }
 
 .boton {

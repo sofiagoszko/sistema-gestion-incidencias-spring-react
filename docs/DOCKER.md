@@ -43,6 +43,13 @@ docker ps --filter name=sgri-
 docker logs -f sgri-api
 ```
 
+La base arranca sin tipos de requerimiento ni categorías. Cuando la API esté `healthy`, cargarlos con el script de datos iniciales, que se puede repetir sin duplicar nada:
+
+```powershell
+docker cp scripts/db/datos-iniciales.sql sgri-mysql:/tmp/datos-iniciales.sql
+docker exec sgri-mysql sh -c 'MYSQL_PWD=$MYSQL_PASSWORD mysql -u$MYSQL_USER --default-character-set=utf8mb4 $MYSQL_DATABASE < /tmp/datos-iniciales.sql'
+```
+
 `-e VARIABLE` sin valor toma el valor de la variable de entorno de la sesión, así los secretos no quedan escritos en el comando ni en el historial. La base no publica puertos: solo la API la alcanza, por la red `sgri`. Si la API arranca antes de que MySQL esté listo, falla y `--restart unless-stopped` la vuelve a iniciar hasta que conecta.
 
 `DB_PASSWORD` tiene que ser la misma con la que se creó el volumen `sgri-mysql`. Generarla una sola vez y guardarla en un gestor de contraseñas; si se pierde, la única salida es borrar el volumen, y con él los datos. Un `JWT_SECRET` nuevo solo invalida las sesiones abiertas. No reutilizar en local los secretos de otro entorno.
@@ -58,6 +65,7 @@ docker logs -f sgri-api
 | `JWT_EXPIRACION` | `10h` | Duración de los tokens |
 | `APP_BASE_URL` | `http://localhost:8080` | Origen público de la API tal como lo ve el navegador; con él se arman las URLs de descarga de adjuntos |
 | `CORS_ORIGENES` | `http://localhost:5173,http://localhost:4173` | Orígenes del front habilitados, separados por coma |
+| `SWAGGER_HABILITADO` | `false` | Publica la documentación de la API en `/swagger-ui.html` y `/v3/api-docs`, sin token. Dejarla deshabilitada en producción |
 | `PORT` | `8080` | Puerto interno de la API |
 | `JPA_DDL_AUTO` | `update` | Estrategia de Hibernate para el esquema |
 | `MAX_TAMANIO_ARCHIVO` | `1MB` | Tamaño máximo de cada archivo subido |
@@ -73,6 +81,7 @@ docker logs -f sgri-api
 | `RATE_LIMIT_LOGIN_IP` y `RATE_LIMIT_LOGIN_IP_VENTANA` | `20` en `1m` | Intentos de login por IP |
 | `RATE_LIMIT_LOGIN_USUARIO` y `RATE_LIMIT_LOGIN_USUARIO_VENTANA` | `5` en `15m` | Intentos de login por usuario |
 | `RATE_LIMIT_REGISTRO_IP` y `RATE_LIMIT_REGISTRO_IP_VENTANA` | `5` en `1h` | Registros por IP |
+| `RATE_LIMIT_ESCRITURAS` y `RATE_LIMIT_ESCRITURAS_VENTANA` | `30` en `1m` | Altas, cambios y borrados por usuario autenticado |
 | `RATE_LIMIT_MAX_CLAVES` | `10000` | IPs y usuarios que el limitador recuerda a la vez |
 
 Las rutas relativas se resuelven desde `/app`, así que en la imagen los archivos quedan dentro del volumen `/app/uploads`. `APP_BASE_URL` y `VITE_API_URL` tienen que apuntar a la misma API: `VITE_API_URL` es `APP_BASE_URL` seguido de `/api`. Si cambia `MAX_ADJUNTOS`, cambiar también `MAX_ADJUNTOS` en `react-app-ec/ec/src/utils/constantes.ts`, que limita la selección en el navegador.

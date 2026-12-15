@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 
 import com.api.sgri.dto.RequerimientoCrearRequest;
 import com.api.sgri.dto.RequerimientoDTO;
+import com.api.sgri.dto.RequerimientoListadoDTO;
 import com.api.sgri.model.Requerimiento;
 import com.api.sgri.model.TipoRequerimiento;
 import com.api.sgri.model.UsuarioEmpresa;
@@ -51,6 +52,22 @@ public class RequerimientoMapper {
                 ? requerimiento.getArchivosAdjuntos().stream().map(archivoAdjuntoMapper::toDTO).toList()
                 : List.of());
         return dto;
+    }
+
+    public RequerimientoListadoDTO toListado(Requerimiento requerimiento) {
+        return new RequerimientoListadoDTO(
+                requerimiento.getId(),
+                requerimiento.getCodigo(),
+                requerimiento.getEstado(),
+                requerimiento.getPrioridad(),
+                requerimiento.getTipoRequerimiento().getCodigo(),
+                requerimiento.getCategoria(),
+                requerimiento.getAsunto(),
+                requerimiento.getFechaHora(),
+                usuarioEmpresaMapper.toResumen(requerimiento.getUsuarioEmisor()),
+                requerimiento.getUsuarioDestinatario() != null
+                        ? usuarioEmpresaMapper.toResumen(requerimiento.getUsuarioDestinatario())
+                        : null);
     }
 
     public Requerimiento fromRequest(RequerimientoCrearRequest request, TipoRequerimiento tipoRequerimiento,

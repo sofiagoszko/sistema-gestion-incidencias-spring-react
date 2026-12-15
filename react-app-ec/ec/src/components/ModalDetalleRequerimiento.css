@@ -1,0 +1,4 @@
+.modal-detalle {
+  background-color: rgba(30, 45, 46, 0.35);
+  backdrop-filter: blur(6px);
+}

@@ -23,6 +23,7 @@ public final class PropiedadesDePrueba {
                 new AppProperties.RateLimit(100,
                         limite(3),
                         limite(3),
+                        limite(3),
                         limite(3)));
     }
 

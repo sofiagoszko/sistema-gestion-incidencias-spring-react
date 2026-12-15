@@ -5,13 +5,17 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
-import com.api.sgri.config.AppProperties;
 import com.api.sgri.dto.ArchivoDescarga;
 import com.api.sgri.dto.ComentarioCrearRequest;
+import com.api.sgri.dto.ComentarioDTO;
+import com.api.sgri.dto.PaginaDTO;
 import com.api.sgri.exception.BadRequestException;
 import com.api.sgri.exception.ForbiddenException;
 import com.api.sgri.exception.ListFullException;
@@ -26,6 +30,8 @@ import com.api.sgri.security.UsuarioActual;
 
 @Service
 public class ComentarioService {
+
+    private static final Sort MAS_RECIENTES_PRIMERO = Sort.by(Sort.Direction.DESC, "id");
 
     @Autowired
     private ComentarioRepository comentarioRepository;
@@ -43,7 +49,7 @@ public class ComentarioService {
     private ComentarioMapper comentarioMapper;
 
     @Autowired
-    private AppProperties appProperties;
+    private LimiteAdjuntos limiteAdjuntos;
 
     @Autowired
     private UsuarioActual usuarioActual;
@@ -59,7 +65,7 @@ public class ComentarioService {
         comentario.setFecha_hora(FechaHoraServidor.formatear(FechaHoraServidor.ahora()));
 
         if (archivos != null && !archivos.isEmpty()) {
-            verificarLimiteAdjuntos(0, archivos.size());
+            limiteAdjuntos.verificar(0, archivos.size());
             List<ArchivoComentario> archivosComentario = new ArrayList<>();
             for (MultipartFile archivo : archivos) {
                 archivosComentario.add(archivoComentarioService.crear(archivo, comentario));
@@ -71,11 +77,14 @@ public class ComentarioService {
     }
 
     public List<Comentario> getComentariosByRequerimiento(Long requerimientoID) {
-        return comentarioRepository.findByRequerimiento_Id(requerimientoID);
+        return comentarioRepository.findByRequerimiento_IdOrderByIdDesc(requerimientoID);
     }
 
-    public List<Comentario> getComentariosByUsuarioEmisor(Long usuarioEmisorID) {
-        return comentarioRepository.findByUsuarioEmisorComentario_Id(usuarioEmisorID);
+    @Transactional(readOnly = true)
+    public PaginaDTO<ComentarioDTO> getComentariosByUsuarioEmisor(Long usuarioEmisorID, Pageable pageable) {
+        Pageable paginado = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), MAS_RECIENTES_PRIMERO);
+        return PaginaDTO.de(comentarioRepository.findByUsuarioEmisorComentario_Id(usuarioEmisorID, paginado)
+                .map(comentarioMapper::toDTO));
     }
 
     public Comentario getComentarioById(Long id) throws NotFoundException {
@@ -92,7 +101,7 @@ public class ComentarioService {
         if (comentario.getArchivosComentario() == null) {
             comentario.setArchivosComentario(new ArrayList<>());
         }
-        verificarLimiteAdjuntos(comentario.getArchivosComentario().size(), archivos.size());
+        limiteAdjuntos.verificar(comentario.getArchivosComentario().size(), archivos.size());
 
         List<ArchivoComentario> archivosCargados = new ArrayList<>();
         for (MultipartFile archivo : archivos) {
@@ -118,12 +127,5 @@ public class ComentarioService {
             throws NotFoundException, ForbiddenException {
         requerimientoService.verificarParte(getComentarioById(comentarioId).getRequerimiento());
         return archivoComentarioService.eliminar(archivoComentarioService.obtenerDeComentario(archivoId, comentarioId));
-    }
-
-    private void verificarLimiteAdjuntos(int existentes, int nuevos) throws ListFullException {
-        int maximo = appProperties.adjuntos().maxPorEntidad();
-        if (existentes + nuevos > maximo) {
-            throw new ListFullException("No se pueden adjuntar más de " + maximo + " archivos por comentario");
-        }
     }
 }

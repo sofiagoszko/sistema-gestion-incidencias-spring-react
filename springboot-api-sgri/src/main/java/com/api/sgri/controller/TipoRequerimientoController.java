@@ -21,8 +21,11 @@ import com.api.sgri.model.TipoRequerimiento;
 import com.api.sgri.response.ResponseFactory;
 import com.api.sgri.service.TipoRequerimientoService;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
+@Tag(name = "Tipos y categorías")
 @RestController
 @RequestMapping("api/tipo-requerimiento")
 public class TipoRequerimientoController {
@@ -37,29 +40,34 @@ public class TipoRequerimientoController {
     private CategoriaTipoMapper categoriaTipoMapper;
 
     @GetMapping("/{id}/categorias")
+    @Operation(summary = "Lista las categorías de un tipo")
     public ResponseEntity<List<CategoriaTipoDTO>> getCategoriasPorTipo(@PathVariable Long id) {
         return ResponseEntity.ok(tipoRequerimientoService.getCategorias(id));
     }
 
     @GetMapping("/tipos")
+    @Operation(summary = "Lista los tipos de requerimiento")
     public ResponseEntity<Object> getAll() {
         List<TipoRequerimientoDTO> tiposRequerimiento = tipoRequerimientoService.getTipoRequerimientos();
         return ResponseEntity.ok(tiposRequerimiento);
     }
 
     @GetMapping("/tipos/{id}")
+    @Operation(summary = "Obtiene un tipo de requerimiento")
     public ResponseEntity<Object> getTipoDeRequerimiento(@PathVariable Long id) throws NotFoundException {
         TipoRequerimiento tipoRequerimiento = tipoRequerimientoService.getTipoRequerimentoById(id);
         return responseFactory.ok("Tipo de requerimiento obtenido con éxito", tipoRequerimientoMapper.toDTO(tipoRequerimiento));
     }
 
     @PostMapping()
+    @Operation(summary = "Crea un tipo de requerimiento (rol ADMIN)")
     public ResponseEntity<Object> createTipoRequerimiento(@Valid @RequestBody TipoRequerimientoDTO dto) {
         TipoRequerimiento tipoRequerimiento = tipoRequerimientoService.crearTipoRequerimiento(tipoRequerimientoMapper.fromDTO(dto));
         return responseFactory.created("Se ha creado un nuevo tipo de requerimiento", tipoRequerimientoMapper.toDTO(tipoRequerimiento));
     }
 
     @PostMapping("/{id}/categoria")
+    @Operation(summary = "Agrega una categoría a un tipo (rol ADMIN)")
     public ResponseEntity<Object> createCategoria(@PathVariable Long id, @Valid @RequestBody CategoriaTipoDTO categoriaDTO)
             throws NotFoundException {
         TipoRequerimiento tipoRequerimiento = tipoRequerimientoService.getTipoRequerimentoById(id);

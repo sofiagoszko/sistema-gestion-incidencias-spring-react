@@ -3,6 +3,7 @@ package com.api.sgri.security;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
@@ -31,6 +32,7 @@ import jakarta.servlet.DispatcherType;
 public class SecurityConfig {
 
     private static final String ROL_ADMIN = "ADMIN";
+    private static final String[] RUTAS_SWAGGER = { "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**" };
 
     @Autowired
     private JwtAuthFilter jwtAuthFilter;
@@ -44,20 +46,28 @@ public class SecurityConfig {
     @Autowired
     private AppProperties appProperties;
 
+    @Value("${springdoc.swagger-ui.enabled}")
+    private boolean swaggerHabilitado;
+
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(Customizer.withDefaults())
                 .sessionManagement(sesion -> sesion.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(auth -> auth
+                .authorizeHttpRequests(auth -> {
+                    if (swaggerHabilitado) {
+                        auth.requestMatchers(HttpMethod.GET, RUTAS_SWAGGER).permitAll();
+                    }
+                    auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.POST,
                                 "/api/usuario-empresa/credenciales", "/api/usuario-empresa/registracion").permitAll()
                         .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/tipo-requerimiento/**").hasRole(ROL_ADMIN)
                         .requestMatchers("/api/**").authenticated()
-                        .anyRequest().denyAll())
+                        .anyRequest().denyAll();
+                })
                 .exceptionHandling(excepciones -> excepciones
                         .authenticationEntryPoint((request, response, e) ->
                                 responseFactory.escribir(response, responseFactory.sesionInvalida()))

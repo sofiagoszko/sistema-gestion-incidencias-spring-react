@@ -2,6 +2,7 @@ package com.api.sgri.service;
 
 import static com.api.sgri.config.Constantes.ESTADO_ABIERTO;
 import static com.api.sgri.config.Constantes.ESTADO_ASIGNADO;
+import static com.api.sgri.config.Constantes.ESTADO_CERRADO;
 
 import java.io.IOException;
 import java.security.SecureRandom;
@@ -28,6 +29,7 @@ import com.api.sgri.dto.PaginaDTO;
 import com.api.sgri.dto.RequerimientoActualizarRequest;
 import com.api.sgri.dto.RequerimientoCrearRequest;
 import com.api.sgri.dto.RequerimientoDTO;
+import com.api.sgri.dto.ResumenDTO;
 import com.api.sgri.exception.BadRequestException;
 import com.api.sgri.exception.ForbiddenException;
 import com.api.sgri.exception.ListFullException;
@@ -124,6 +126,7 @@ public class RequerimientoService {
 
         Specification<Requerimiento> especificacion = Specification.allOf(
                 RequerimientoSpecifications.conEstado(filtro.estado()),
+                RequerimientoSpecifications.conPrioridad(filtro.prioridad()),
                 RequerimientoSpecifications.conTipo(filtro.tipo()),
                 RequerimientoSpecifications.conCategoria(filtro.categoria()),
                 RequerimientoSpecifications.conEmisor(filtro.emisor()),
@@ -132,6 +135,21 @@ public class RequerimientoService {
                 RequerimientoSpecifications.antesDe(fechaHoraServidor(filtro.hasta())));
 
         return PaginaDTO.de(requerimientoRepository.findAll(especificacion, paginado).map(requerimientoMapper::toDTO));
+    }
+
+    @Transactional(readOnly = true)
+    public ResumenDTO obtenerResumen() {
+        Long id = usuarioActual.id();
+        Specification<Requerimiento> emitidos = RequerimientoSpecifications.conEmisor(id);
+        Specification<Requerimiento> recibidos = RequerimientoSpecifications.conDestinatario(id);
+        return new ResumenDTO(
+                new ResumenDTO.Solicitudes(
+                        contar(emitidos, ESTADO_ABIERTO),
+                        contar(emitidos, ESTADO_ASIGNADO),
+                        contar(emitidos, ESTADO_CERRADO)),
+                new ResumenDTO.Asignaciones(
+                        contar(recibidos, ESTADO_ASIGNADO),
+                        contar(recibidos, ESTADO_CERRADO)));
     }
 
     public Requerimiento obtenerRequerimientoPorId(Long id) throws NotFoundException {
@@ -193,6 +211,10 @@ public class RequerimientoService {
         if (!esEmisor && !esDestinatario) {
             throw new ForbiddenException("Solo el emisor o el destinatario pueden modificar el requerimiento");
         }
+    }
+
+    private long contar(Specification<Requerimiento> requerimientos, String estado) {
+        return requerimientoRepository.count(requerimientos.and(RequerimientoSpecifications.conEstado(estado)));
     }
 
     private static Sort ordenValidado(Sort pedido) throws BadRequestException {

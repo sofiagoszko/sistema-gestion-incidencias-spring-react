@@ -32,6 +32,7 @@ interface ListadoRequerimientosProps {
   etiquetaFiltroUsuario: string;
   etiquetaColumnaUsuario: string;
   filtroFijo?: Partial<Record<CampoUsuario, number>>;
+  estadoInicial?: string;
   conFechas?: boolean;
   rutaEdicion?: string;
 }
@@ -42,13 +43,14 @@ const ListadoRequerimientos = ({
   etiquetaFiltroUsuario,
   etiquetaColumnaUsuario,
   filtroFijo,
+  estadoInicial = "",
   conFechas = false,
   rutaEdicion,
 }: ListadoRequerimientosProps) => {
   const navigate = useNavigate();
   const { tipos, error: errorTipos } = useTiposRequerimiento();
   const { usuarios, error: errorUsuarios } = useUsuarios();
-  const [filtros, setFiltros] = useState<Filtros>(SIN_FILTROS);
+  const [filtros, setFiltros] = useState<Filtros>({ ...SIN_FILTROS, estado: estadoInicial });
   const [paginaActual, setPaginaActual] = useState(0);
   const [reqSeleccionado, setReqSeleccionado] = useState<Requerimiento | undefined>(undefined);
 

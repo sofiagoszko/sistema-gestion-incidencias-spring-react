@@ -26,7 +26,7 @@ La regla general es la siguiente: cualquier usuario autenticado lee todos los re
 | Adjuntos | Cualquier usuario autenticado, con token | Emisor o destinatario del requerimiento | No aplica | Emisor o destinatario del requerimiento |
 | Tipos y categorías | Cualquier usuario autenticado | Rol `ADMIN`, que hoy no tiene ningún usuario | No hay endpoint | No hay endpoint |
 
-Rutas públicas: `POST /api/usuario-empresa/credenciales`, `POST /api/usuario-empresa/registracion` y `GET /actuator/health`. Cualquier otra ruta fuera de `/api` se rechaza (`denyAll`). Los controles están en los services (`RequerimientoService.verificarParte` y `UsuarioEmpresaService`), no en el front: ocultar un botón en la interfaz es solo una ayuda de uso.
+Rutas públicas: `POST /api/usuario-empresa/credenciales`, `POST /api/usuario-empresa/registracion` y `GET /actuator/health`. Solo con `SWAGGER_HABILITADO=true` también es pública la documentación de la API (`/swagger-ui.html`, `/swagger-ui/**` y `/v3/api-docs/**`); por defecto está deshabilitada y no conviene habilitarla en producción, porque describe todos los endpoints. Cualquier otra ruta fuera de `/api` se rechaza (`denyAll`). Los controles están en los services (`RequerimientoService.verificarParte` y `UsuarioEmpresaService`), no en el front: ocultar un botón en la interfaz es solo una ayuda de uso.
 
 Los DTOs de entrada (`*Request`) solo tienen los campos que el cliente puede definir y se validan con Bean Validation. Las respuestas exponen DTOs, nunca entidades, y los usuarios anidados en requerimientos y comentarios se reducen a id, nombre y apellido.
 

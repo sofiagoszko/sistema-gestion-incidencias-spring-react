@@ -25,9 +25,9 @@ interface TarjetaResumenProps {
 const TarjetaResumen = ({ etiqueta, cantidad, ruta, estado }: TarjetaResumenProps) => (
   <Link
     to={`${ruta}?estado=${estado}`}
-    className="tarjeta-resumen flex-grow-1 rounded-3 p-3 text-decoration-none text-black"
+    className="tarjeta-resumen flex-grow-1 rounded-3 px-3 py-2 text-decoration-none text-black"
   >
-    <span className="d-block fs-2 fw-bold">{cantidad ?? "-"}</span>
+    <span className="d-block fs-3 fw-bold lh-sm">{cantidad ?? "-"}</span>
     {etiqueta}
   </Link>
 );

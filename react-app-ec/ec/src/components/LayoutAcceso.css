@@ -1,0 +1,115 @@
+.acceso {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  padding: 1.5rem 1.25rem;
+  color: #eef7ee;
+  background:
+    radial-gradient(circle, rgba(202, 210, 197, 0.14) 1px, transparent 1.5px) 0 0 / 48px 48px,
+    radial-gradient(circle at 85% 20%, #354f52 0%, transparent 45%),
+    #1b2629;
+}
+
+.acceso__marca,
+.acceso__contenido {
+  width: 100%;
+  max-width: 920px;
+  margin: 0 auto;
+}
+
+.acceso__marca--ancho,
+.acceso__contenido--ancho {
+  max-width: 1080px;
+}
+
+.acceso__logo {
+  width: 44px;
+  height: 44px;
+  object-fit: cover;
+}
+
+.acceso__contenido {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 400px);
+  align-items: center;
+  gap: 4rem;
+  padding: 2rem 0;
+}
+
+.acceso__contenido--ancho {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 620px);
+}
+
+.acceso__etiqueta {
+  display: inline-block;
+  padding: 0.2rem 0.75rem;
+  border: 1px solid #84a98c;
+  border-radius: 999px;
+  color: #cad2c5;
+  font-size: 0.8rem;
+}
+
+.acceso__titulo {
+  max-width: 14ch;
+  margin: 1.25rem 0 1rem;
+  font-size: clamp(2rem, 3.5vw, 2.75rem);
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.acceso__descripcion {
+  max-width: 46ch;
+  color: #cad2c5;
+}
+
+.acceso .form-control,
+.acceso .form-select {
+  background-color: #25343a;
+  border-color: #3d5257;
+}
+
+.acceso .form-control::placeholder {
+  color: #9fb0ab;
+}
+
+.acceso .form-control:focus,
+.acceso .form-select:focus {
+  border-color: #84a98c;
+  box-shadow: 0 0 0 0.2rem rgba(132, 169, 140, 0.25);
+}
+
+.acceso a:not(.btn) {
+  color: #cad2c5;
+}
+
+.btn.acceso__boton {
+  background: linear-gradient(90deg, #3f6b5f, #52796f);
+  color: white;
+}
+
+.btn.acceso__boton:hover,
+.btn.acceso__boton:focus-visible {
+  background: #3f6b5f;
+  color: white;
+}
+
+@media (max-width: 991.98px) {
+  .acceso__contenido,
+  .acceso__contenido--ancho {
+    grid-template-columns: minmax(0, 640px);
+    justify-content: center;
+    align-content: center;
+    gap: 1.5rem;
+  }
+
+  .acceso__titulo {
+    max-width: none;
+    margin: 0.75rem 0 0.5rem;
+  }
+
+  .acceso__descripcion {
+    margin-bottom: 0;
+  }
+}

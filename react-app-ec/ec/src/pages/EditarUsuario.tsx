@@ -2,12 +2,15 @@ import { useState, useEffect, type ChangeEvent, type FormEvent } from "react";
 import { useNavigate, Link, useParams } from "react-router";
 import { apiClient } from "../utils/apiClient";
 import Swal from "sweetalert2";
-import "./Registro.css";
+import Layout from "../components/Layout";
+import imagenPerfil from "../SERGI_fondo_blanco.jpeg";
+import "./Home.css";
+import "./EditarUsuario.css";
 import { mensajeDeError } from "../utils/mensajeError";
 import { validarPassword } from "../utils/validaciones";
 import { CARGOS, DEPARTAMENTOS } from "../utils/constantes";
 
-function Login() {
+function EditarUsuario() {
   const navigate = useNavigate();
   const { id } = useParams();
 
@@ -96,158 +99,105 @@ function Login() {
   };
 
   return (
-    <main className="main__registro">
-      <div className="bg-white p-5 rounded-5 card__registro">
-        <h1 className="mb-4 text-center">Editar Usuario</h1>
-
-        <form onSubmit={onSubmit} className="row justify-content-center">
-          <div className="mb-3 col-12 col-md-5">
-            <label htmlFor="nombre" className="form-label">
-              Nombre
-            </label>
-            <input
-              type="text"
-              className="form-control"
-              id="nombre"
-              placeholder="Nombre"
-              value={nombre}
-              onChange={onInputChange}
-              required
-              disabled
-              name="nombre"
-            />
+    <Layout>
+      <section className="content-placeholder bg-white rounded-4 align-self-center flex-grow-1 mb-5 p-5">
+        <div className="row g-5">
+          <div className="col-lg-4">
+            <div className="panel-datos rounded-4 p-4 text-center">
+              <img src={imagenPerfil} alt="Imagen de perfil" className="perfil__foto rounded-circle border mb-3" />
+              <h2 className="h4 mb-4">{`${nombre} ${apellido}`}</h2>
+              <dl className="row text-start mb-0">
+                <dt className="col-5">Usuario</dt>
+                <dd className="col-7 text-break">{userName}</dd>
+                <dt className="col-5">Legajo</dt>
+                <dd className="col-7 mb-0">{legajo}</dd>
+              </dl>
+            </div>
           </div>
-          <div className="mb-3 col-12 offset-md-1 col-md-5">
-            <label htmlFor="apellido" className="form-label">
-              Apellido
-            </label>
-            <input
-              type="text"
-              className="form-control"
-              id="apellido"
-              placeholder="Apellido"
-              value={apellido}
-              onChange={onInputChange}
-              required
-              disabled
-              name="apellido"
-            />
+          <div className="col-lg-8">
+            <h1 className="h3 mb-4">Mi cuenta</h1>
+            <form onSubmit={onSubmit} className="row">
+              <div className="mb-3 col-12 col-md-6">
+                <label htmlFor="email" className="form-label">
+                  Correo electrónico
+                </label>
+                <input
+                  type="email"
+                  className="form-control"
+                  id="email"
+                  placeholder="Correo electrónico"
+                  value={email}
+                  onChange={onInputChange}
+                  required
+                  name="email"
+                />
+              </div>
+              <div className="mb-3 col-12 col-md-6">
+                <label htmlFor="password" className="form-label">
+                  Nueva Contraseña
+                </label>
+                <input
+                  type="password"
+                  className="form-control"
+                  id="password"
+                  placeholder="Nueva contraseña"
+                  value={password}
+                  onChange={onInputChange}
+                  name="password"
+                />
+              </div>
+              <div className="mb-3 col-12 col-md-6">
+                <label htmlFor="departamento" className="form-label">
+                  Departamento
+                </label>
+                <select
+                  name="departamento"
+                  id="departamento"
+                  className="form-select"
+                  value={departamento}
+                  onChange={onInputChange}
+                >
+                  <option value="">Seleccione un departamento</option>
+                  {DEPARTAMENTOS.map(({ valor, etiqueta }) => (
+                    <option value={valor} key={etiqueta}>
+                      {etiqueta}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="mb-3 col-12 col-md-6">
+                <label htmlFor="cargo" className="form-label">
+                  Cargo
+                </label>
+                <select
+                  name="cargo"
+                  id="cargo"
+                  className="form-select"
+                  value={cargo}
+                  onChange={onInputChange}
+                >
+                  <option value="">Seleccione un cargo</option>
+                  {CARGOS.map(({ valor, etiqueta }) => (
+                    <option value={valor} key={etiqueta}>
+                      {etiqueta}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="col-12 d-flex justify-content-end gap-2 mt-3">
+                <Link to="/home" className="btn btn-outline-secondary px-4">
+                  Cancelar
+                </Link>
+                <button type="submit" className="btn btn-login-success text-white px-4">
+                  Guardar cambios
+                </button>
+              </div>
+            </form>
           </div>
-          <div className="mb-3 col-12 col-md-5">
-            <label htmlFor="email" className="form-label">
-              Correo electrónico
-            </label>
-            <input
-              type="email"
-              className="form-control"
-              id="email"
-              placeholder="Correo electrónico"
-              value={email}
-              onChange={onInputChange}
-              required
-              name="email"
-            />
-          </div>
-          <div className="mb-3 col-12 offset-md-1 col-md-5">
-            <label htmlFor="legajo" className="form-label">
-              Legajo
-            </label>
-            <input
-              type="number"
-              className="form-control"
-              id="legajo"
-              value={legajo}
-              onChange={onInputChange}
-              required
-              disabled
-              name="legajo"
-            />
-          </div>
-          <div className="mb-3 col-12 col-md-5">
-            <label htmlFor="departamento" className="form-label">
-              Departamento
-            </label>
-            <select
-              name="departamento"
-              id="departamento"
-              className="form-select"
-              value={departamento}
-              onChange={onInputChange}
-            >
-              <option value="">Seleccione un departamento</option>
-              {DEPARTAMENTOS.map(({ valor, etiqueta }) => (
-                <option value={valor} key={etiqueta}>
-                  {etiqueta}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="mb-3 col-12 offset-md-1 col-md-5">
-            <label htmlFor="cargo" className="form-label">
-              Cargo
-            </label>
-            <select
-              name="cargo"
-              id="cargo"
-              className="form-select"
-              value={cargo}
-              onChange={onInputChange}
-            >
-              <option value="">Seleccione un cargo</option>
-              {CARGOS.map(({ valor, etiqueta }) => (
-                <option value={valor} key={etiqueta}>
-                  {etiqueta}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="mb-3 col-12 col-md-5">
-            <label htmlFor="userName" className="form-label">
-              Usuario
-            </label>
-            <input
-              type="text"
-              className="form-control"
-              id="userName"
-              placeholder="Usuario"
-              value={userName}
-              onChange={onInputChange}
-              disabled
-              name="userName"
-            />
-          </div>
-          <div className="mb-3 col-12 offset-md-1 col-md-5">
-            <label htmlFor="password" className="form-label">
-              Nueva Contraseña
-            </label>
-            <input
-              type="password"
-              className="form-control"
-              id="password"
-              placeholder="Nueva contraseña"
-              value={password}
-              onChange={onInputChange}
-              name="password"
-            />
-          </div>
-          <div className="d-flex justify-content-evenly">
-            <Link
-              to="/home"
-              className="btn btn-danger text-white align-self-center px-5 mt-3"
-            >
-              Cancelar
-            </Link>
-            <button
-              type="submit"
-              className="btn btn-login-success text-white align-self-center px-5 mt-3"
-            >
-              Aceptar
-            </button>
-          </div>
-        </form>
-      </div>
-    </main>
+        </div>
+      </section>
+    </Layout>
   );
 }
 
-export default Login;
+export default EditarUsuario;

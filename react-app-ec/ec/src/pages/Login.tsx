@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate, Link } from "react-router";
-import "./Login.css";
+import LayoutAcceso from "../components/LayoutAcceso";
 import axios from "axios";
 import { Eye, EyeOff } from "lucide-react";
 import { apiClient, type RespuestaApi } from "../utils/apiClient";
@@ -49,68 +49,61 @@ function Login() {
   };
 
   return (
-    <main className="main__login">
-      <div className="bg-white p-5 rounded-5 card__login">
-        <h1 className="mb-4 text-center">Iniciar sesión</h1>
-        <form onSubmit={handleSubmit} className="d-flex flex-column">
-          {showAlert && alertMessage && (
-            <div className={`alert alert-${alertType}`} role="alert">
-              {alertMessage}
-            </div>
-          )}
+    <LayoutAcceso
+      titulo="Cada requerimiento, en un solo lugar."
+      descripcion="Registrá incidencias, asignalas a quien corresponda y seguí su estado hasta cerrarlas."
+    >
+      <h2 className="h3 mb-4">Iniciar sesión</h2>
+      <form onSubmit={handleSubmit} className="d-flex flex-column">
+        {showAlert && alertMessage && (
+          <div className={`alert alert-${alertType}`} role="alert">
+            {alertMessage}
+          </div>
+        )}
 
-          <div className="mb-3">
-            <label htmlFor="usuario" className="form-label">
-              Usuario
-            </label>
+        <div className="mb-3">
+          <label htmlFor="usuario" className="form-label">
+            Usuario
+          </label>
+          <input
+            type="text"
+            className="form-control rounded-3"
+            id="usuario"
+            value={usuario}
+            onChange={(e) => setUsuario(e.target.value)}
+            required
+          />
+        </div>
+        <div className="mb-3">
+          <label htmlFor="password" className="form-label">
+            Contraseña
+          </label>
+          <div className="input-group">
             <input
-              type="text"
-              className="form-control rounded-3"
-              id="usuario"
-              value={usuario}
-              onChange={(e) => setUsuario(e.target.value)}
+              type={showPassword ? "text" : "password"}
+              className="form-control"
+              id="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
               required
             />
-          </div>
-          <div className="mb-3">
-            <label htmlFor="password" className="form-label">
-              Password
-            </label>
-            <div className="input-group">
-              <input
-                type={showPassword ? "text" : "password"}
-                className="form-control"
-                id="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-              />
-              <button
-                type="button"
-                className="btn btn-outline-secondary"
-                onClick={() => setShowPassword(!showPassword)}
-              >
-                {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
-              </button>
-            </div>
-          </div>
-          <div className="d-flex justify-content-evenly">
-            <button className="btn btn-login-success text-white px-5 mt-3">
-              Ingresar
+            <button
+              type="button"
+              className="btn btn-outline-secondary"
+              onClick={() => setShowPassword(!showPassword)}
+              aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+            >
+              {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
             </button>
           </div>
-        </form>
-        <div className="mt-4">
-          <Link to="/registro" className="text-muted small">
-            Nuevo usuario
-          </Link>
-          <br />
-          <Link to="/recuperar-contrasena" className="text-muted small">
-            He olvidado mi contraseña
-          </Link>
         </div>
+        <button className="btn acceso__boton w-100 mt-2">Ingresar</button>
+      </form>
+      <div className="d-flex flex-wrap justify-content-between gap-2 mt-4 small">
+        <Link to="/registro">Crear una cuenta</Link>
+        <Link to="/recuperar-contrasena">Olvidé mi contraseña</Link>
       </div>
-    </main>
+    </LayoutAcceso>
   );
 }
 

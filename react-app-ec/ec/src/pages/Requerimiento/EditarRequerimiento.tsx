@@ -5,8 +5,10 @@ import { apiClient } from "../../utils/apiClient";
 import { mensajeDeError } from "../../utils/mensajeError";
 import { useUsuarios } from "../../hooks/useUsuarios";
 import { ESTADOS } from "../../utils/constantes";
-
-//import "./Registro.css";
+import { formatearFecha } from "../../utils/fechas";
+import ColoresEstado from "../../utils/ColoresEstado";
+import Layout from "../../components/Layout";
+import "../Home.css";
 
 const ORIGENES_PERMITIDOS = [
   "/home",
@@ -16,6 +18,7 @@ const ORIGENES_PERMITIDOS = [
 ];
 
 interface RequerimientoForm {
+  codigo: string;
   estado: string;
   prioridad: string;
   fechaHora: string;
@@ -36,6 +39,7 @@ function EditarRequerimiento() {
 
   const { usuarios, error: errorUsuarios } = useUsuarios();
   const [requerimiento, setRequerimiento] = useState<RequerimientoForm>({
+    codigo: "",
     estado: "",
     prioridad: "",
     fechaHora: "",
@@ -47,7 +51,7 @@ function EditarRequerimiento() {
     usuarioDestinatario:"",
   });
 
-  const { estado, prioridad, asunto, descripcion, categoriaTipo, tipoRequerimiento, usuarioEmisor, usuarioDestinatario} = requerimiento;
+  const { codigo, estado, prioridad, fechaHora, asunto, descripcion, categoriaTipo, tipoRequerimiento, usuarioEmisor, usuarioDestinatario} = requerimiento;
 
   useEffect(() => {
     cargarRequerimiento();
@@ -66,6 +70,7 @@ function EditarRequerimiento() {
       const data = resultado.data.data;
   
       setRequerimiento({
+        codigo: data.codigo || "",
         estado: data.estado || "",
         prioridad: data.prioridad || "",
         fechaHora: data.fechaHora || "",
@@ -116,155 +121,84 @@ function EditarRequerimiento() {
   };
 
   return (
-    <main className="main__registro">
-      <div className="bg-white p-5 rounded-5 card__registro">
-        <h1 className="mb-4 text-center">Editar Requerimiento</h1>
-
-        <form onSubmit={onSubmit} className="row justify-content-center">
-          <div className="row g-3">
-            <div className="col-md-6">
-            <label htmlFor="estado" className="form-label">
-              Estado
-            </label>
-            <select
-              name="estado"
-              id="estado"
-              className="form-select"
-              value={estado}
-              onChange={onInputChange}
-            >
-              {ESTADOS.map((opcion) => (
-                <option value={opcion} key={opcion}>
-                  {opcion}
-                </option>
-              ))}
-            </select>
+    <Layout>
+      <section className="content-placeholder bg-white rounded-4 align-self-center flex-grow-1 mb-5 p-5">
+        <div className="row g-5">
+          <div className="col-lg-5">
+            <div className="panel-datos rounded-4 p-4">
+              <h2 className="h4 mb-1 text-break">{asunto}</h2>
+              <p className="text-muted small mb-4">{codigo}</p>
+              <dl className="row mb-0">
+                <dt className="col-5">Prioridad</dt>
+                <dd className={`col-7 ${ColoresEstado[prioridad as keyof typeof ColoresEstado] ?? ""}`}>{prioridad}</dd>
+                <dt className="col-5">Tipo</dt>
+                <dd className="col-7 text-break">{tipoRequerimiento}</dd>
+                <dt className="col-5">Categoría</dt>
+                <dd className="col-7 text-break">{categoriaTipo}</dd>
+                <dt className="col-5">Emisor</dt>
+                <dd className="col-7 text-break">{usuarioEmisor}</dd>
+                <dt className="col-5">Fecha de alta</dt>
+                <dd className="col-7">{formatearFecha(fechaHora)}</dd>
+                <dt className="col-5">Descripción</dt>
+                <dd className="col-7 mb-0 text-break">{descripcion || "Sin descripción"}</dd>
+              </dl>
             </div>
-            <div className="col-md-6">
-              <label htmlFor="prioridad" className="form-label">
-                Prioridad
-              </label>
-              <input
-                type="text"
-                className="form-control"
-                id="prioridad"
-                placeholder="Apellido"
-                value={prioridad}
-                required
-                disabled
-                name="prioridad"
-              />
-            </div>
-            <div className="col-md-6">
-              <label htmlFor="asunto" className="form-label">
-                Asunto
-              </label>
-              <input
-                type="text"
-                className="form-control"
-                id="asunto"
-                value={asunto}
-                disabled
-                required
-                name="asunto"
-              />
-            </div>
-            <div className="col-md-6">
-              <label htmlFor="descripcion" className="form-label">
-                Descripción
-              </label>
-              <input
-                type="text"
-                className="form-control"
-                id="descripcion"
-                value={descripcion}
-                required
-                disabled
-                name="descripcion"
-              />
-            </div>
-            <div className="col-md-6">
-              <label htmlFor="tipoRequerimiento" className="form-label">
-                Tipo
-              </label>
-              <input
-                type="text"
-                className="form-control"
-                id="tipoRequerimiento"
-                value={tipoRequerimiento}
-                required
-                disabled
-                name="tipoRequerimiento"
-              />
-            </div>
-            <div className="col-md-6">
-              <label htmlFor="categoriaTipo" className="form-label">
-                Categoría
-              </label>
-              <input
-                type="text"
-                className="form-control"
-                id="categoriaTipo"
-                value={categoriaTipo}
-                required
-                disabled
-                name="categoriaTipo"
-              />
-            </div>
-            <div className="col-md-6">
-              <label htmlFor="usuarioEmisor" className="form-label">
-                Ususario Emisor
-              </label>
-              <input
-                type="text"
-                className="form-control"
-                id="usuarioEmisor"
-                value={usuarioEmisor}
-                required
-                disabled
-                name="usuarioEmisor"
-              />
-            </div>
-            <div className="col-md-6">
-              <label htmlFor="usuarioDestinatario" className="form-label">
-                Usuario Destinatario
-              </label>
-              <select
-                className="form-control"
-                id="usuarioDestinatario"
-                name="usuarioDestinatario"
-                value={usuarioDestinatario}
-                onChange={onInputChange}
-              >
-                <option value="" hidden>
+          </div>
+          <div className="col-lg-7">
+            <h1 className="h3 mb-4">Editar requerimiento</h1>
+            <form onSubmit={onSubmit} className="row">
+              <div className="mb-3 col-12 col-md-6">
+                <label htmlFor="estado" className="form-label">
+                  Estado
+                </label>
+                <select
+                  name="estado"
+                  id="estado"
+                  className="form-select"
+                  value={estado}
+                  onChange={onInputChange}
+                >
+                  {ESTADOS.map((opcion) => (
+                    <option value={opcion} key={opcion}>
+                      {opcion}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="mb-3 col-12 col-md-6">
+                <label htmlFor="usuarioDestinatario" className="form-label">
                   Destinatario
-                </option>
-                {usuarios &&
-                  usuarios.map((user) => (
+                </label>
+                <select
+                  name="usuarioDestinatario"
+                  id="usuarioDestinatario"
+                  className="form-select"
+                  value={usuarioDestinatario}
+                  onChange={onInputChange}
+                >
+                  <option value="" hidden>
+                    Sin destinatario
+                  </option>
+                  {usuarios.map((user) => (
                     <option value={user.id} key={user.id}>
                       {`${user.nombre} ${user.apellido}`}
                     </option>
                   ))}
-               </select>
-            </div>
+                </select>
+              </div>
+              <div className="col-12 d-flex justify-content-end gap-2 mt-3">
+                <Link to={origen} className="btn btn-outline-secondary px-4">
+                  Cancelar
+                </Link>
+                <button type="submit" className="btn btn-login-success text-white px-4">
+                  Guardar cambios
+                </button>
+              </div>
+            </form>
           </div>
-          <div className="d-flex justify-content-evenly  mt-4">
-            <Link
-              to={origen}
-              className="btn btn-danger text-white align-self-center px-5 mt-3"
-            >
-              Cancelar
-            </Link>
-            <button
-              type="submit"
-              className="btn btn-login-success text-white align-self-center px-5 mt-3"
-            >
-              Aceptar
-            </button>
-          </div>
-        </form>
-      </div>
-    </main>
+        </div>
+      </section>
+    </Layout>
   );
 }
 

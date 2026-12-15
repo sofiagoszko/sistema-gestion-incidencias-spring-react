@@ -81,6 +81,7 @@ docker exec sgri-mysql sh -c 'MYSQL_PWD=$MYSQL_PASSWORD mysql -u$MYSQL_USER --de
 | `RATE_LIMIT_LOGIN_IP` y `RATE_LIMIT_LOGIN_IP_VENTANA` | `20` en `1m` | Intentos de login por IP |
 | `RATE_LIMIT_LOGIN_USUARIO` y `RATE_LIMIT_LOGIN_USUARIO_VENTANA` | `5` en `15m` | Intentos de login por usuario |
 | `RATE_LIMIT_REGISTRO_IP` y `RATE_LIMIT_REGISTRO_IP_VENTANA` | `5` en `1h` | Registros por IP |
+| `RATE_LIMIT_ESCRITURAS` y `RATE_LIMIT_ESCRITURAS_VENTANA` | `30` en `1m` | Altas, cambios y borrados por usuario autenticado |
 | `RATE_LIMIT_MAX_CLAVES` | `10000` | IPs y usuarios que el limitador recuerda a la vez |
 
 Las rutas relativas se resuelven desde `/app`, así que en la imagen los archivos quedan dentro del volumen `/app/uploads`. `APP_BASE_URL` y `VITE_API_URL` tienen que apuntar a la misma API: `VITE_API_URL` es `APP_BASE_URL` seguido de `/api`. Si cambia `MAX_ADJUNTOS`, cambiar también `MAX_ADJUNTOS` en `react-app-ec/ec/src/utils/constantes.ts`, que limita la selección en el navegador.

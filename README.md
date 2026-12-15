@@ -65,7 +65,7 @@ Lo desarrolla el grupo G03 de la materia Diseño de Sistemas de Información (20
 
 | Capa | Tecnologías |
 | --- | --- |
-| API | Java 21, Spring Boot 3.3 (Web, Security, Data JPA, Validation y Actuator), JWT, Bucket4j, Swagger (springdoc-openapi) y Maven Wrapper |
+| API | Java 21, Spring Boot 3.5 (Web, Security, Data JPA, Validation y Actuator), JWT, Bucket4j, Swagger (springdoc-openapi) y Maven Wrapper |
 | Base de datos | MySQL 8 |
 | Front | React 18 con TypeScript, Vite 7, React Router 7, Axios, Bootstrap 5, SweetAlert2 y React Toastify |
 | Entrega | Docker (Temurin 21 y nginx sin root) y GitHub Actions |
@@ -146,7 +146,7 @@ npm ci
 npm run dev
 ```
 
-El front queda en `http://localhost:5173`. `.env` define `VITE_API_URL`, la URL de la API terminada en `/api`. Ese valor es público, porque queda en el JavaScript que descarga el navegador: nunca poner secretos en variables `VITE_`.
+El front queda en `http://localhost:4173`. `.env` define `VITE_API_URL`, la URL de la API terminada en `/api`. Ese valor es público, porque queda en el JavaScript que descarga el navegador: nunca poner secretos en variables `VITE_`.
 
 ### Con Docker
 

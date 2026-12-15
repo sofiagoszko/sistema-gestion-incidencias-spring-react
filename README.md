@@ -117,10 +117,12 @@ No se hacen pushes directos a `main`.
 
 ## Integrantes
 
-1. Silvia Romero
-2. Sofía Goszko
-3. Aldo Fleitas
-4. Sebastian Merlino
+| Integrante | Aportes |
+| --- | --- |
+| Silvia Romero | Adjuntos en requerimientos y comentarios, foto de perfil, formulario de alta de requerimientos y consultas por emisor y destinatario |
+| Sofía Goszko | Base de la API, registro e inicio de sesión, gestión de usuarios, requerimientos y comentarios, paginación y filtros en el servidor, seguridad, tests, Docker, CI/CD y documentación |
+| Aldo Fleitas | Base del front: estructura del proyecto, navegación y primera versión de las pantallas de acceso, listados y alta de requerimientos |
+| Sebastian Merlino | Edición de requerimientos, paginación inicial de "Mis asignaciones" y "Mis solicitudes" y ajustes en la edición de usuario |
 
 ## Profesores
 

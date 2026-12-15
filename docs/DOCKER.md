@@ -95,6 +95,6 @@ El front escucha en el puerto 4173 con `nginx-unprivileged` (UID 101). Su health
 
 ## Imágenes y contexto
 
-Los dos Dockerfiles son multi-stage: la etapa de build tiene JDK, Maven, Node y las dependencias de compilación, y la imagen final solo contiene el jar con un JRE, o los archivos estáticos con nginx. Las imágenes base se fijan por tag (`eclipse-temurin:21-jdk-alpine`, `eclipse-temurin:21-jre-alpine`, `node:24-alpine`, `nginxinc/nginx-unprivileged:1.30-alpine`) y Dependabot propone las actualizaciones.
+Los dos Dockerfiles son multi-stage: la etapa de build tiene JDK, Maven, Node y las dependencias de compilación, y la imagen final solo contiene el jar con un JRE, o los archivos estáticos con nginx. Las imágenes base se fijan por tag (`eclipse-temurin:21-jdk-alpine`, `eclipse-temurin:21-jre-alpine`, `node:24-alpine`, `nginxinc/nginx-unprivileged:1.30-alpine`). Para actualizar una imagen base, cambiar el tag en el Dockerfile y en esta lista.
 
 Los `.dockerignore` dejan fuera del contexto `target/`, `node_modules/`, `dist/`, `uploads/`, `.env` y `application-local.properties`. Ninguna imagen incluye secretos ni configuración local: toda la configuración entra por variables de entorno al crear el contenedor. Los únicos build args son públicos.

@@ -1,6 +1,12 @@
-# SGRI - Sistema de Gestión de Requerimientos e Incidencias
+<div align="center">
 
-<img src="./SERGI_sin_fondo.png" alt="Logo de SGRI" width="250">
+<img src="./SERGI_sin_fondo.png" alt="Logo de SGRI" width="160">
+
+# SGRI
+
+**Sistema de Gestión de Requerimientos e Incidencias**
+
+</div>
 
 SGRI es un sistema de comunicación interna para que los empleados de una empresa registren requerimientos e incidencias, los asignen a un responsable, los comenten y sigan su estado hasta cerrarlos.
 
@@ -17,15 +23,43 @@ Lo desarrolla el grupo G03 de la materia Diseño de Sistemas de Información (20
 
 ## Capturas
 
-![Inicio de sesión](docs/capturas/login.png)
+<div align="center">
 
-| Inicio | Listado |
-| --- | --- |
-| ![Inicio con el resumen de solicitudes, asignaciones y urgentes](docs/capturas/home.png) | ![Listado de requerimientos con sus filtros](docs/capturas/listado.png) |
+<img src="docs/capturas/home.png" alt="Inicio con el resumen de solicitudes, asignaciones y urgentes" width="800">
 
-| Detalle | Alta |
-| --- | --- |
-| ![Detalle de un requerimiento](docs/capturas/detalle.png) | ![Formulario de alta de un requerimiento](docs/capturas/alta.png) |
+</div>
+
+<details>
+<summary>Inicio de sesión</summary>
+<br>
+
+<img src="docs/capturas/login.png" alt="Pantalla de inicio de sesión" width="800">
+
+</details>
+
+<details>
+<summary>Listado con filtros</summary>
+<br>
+
+<img src="docs/capturas/listado.png" alt="Listado de requerimientos con sus filtros" width="800">
+
+</details>
+
+<details>
+<summary>Detalle de un requerimiento</summary>
+<br>
+
+<img src="docs/capturas/detalle.png" alt="Detalle de un requerimiento" width="800">
+
+</details>
+
+<details>
+<summary>Alta de un requerimiento</summary>
+<br>
+
+<img src="docs/capturas/alta.png" alt="Formulario de alta de un requerimiento" width="800">
+
+</details>
 
 ## Tecnologías
 
@@ -154,7 +188,7 @@ No se hacen pushes directos a `main`.
 | Integrante | Aportes |
 | --- | --- |
 | Silvia Romero | Adjuntos en requerimientos y comentarios, foto de perfil, formulario de alta de requerimientos y consultas por emisor y destinatario |
-| Sofía Goszko | Base de la API, registro e inicio de sesión, gestión de usuarios, requerimientos y comentarios, paginación y filtros en el servidor, seguridad, tests, Docker, CI/CD y documentación |
+| Sofía Goszko | Base de la API, home, registro e inicio de sesión, gestión de usuarios, requerimientos y comentarios, paginación y filtros en el servidor, seguridad, tests, Docker, CI/CD y documentación |
 | Aldo Fleitas | Base del front: estructura del proyecto, navegación y primera versión de las pantallas de acceso, listados y alta de requerimientos |
 | Sebastian Merlino | Edición de requerimientos, paginación inicial de "Mis asignaciones" y "Mis solicitudes" y ajustes en la edición de usuario |
 
